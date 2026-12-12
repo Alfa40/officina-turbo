@@ -506,6 +506,7 @@ function posaMacchina() {
   if (!valida(m)) { avviso(TX.nonCentra); return }
   const spostato = !G.su.nuovo
   scendi(m)
+  rifaiMagazzino()
   if (spostato) tut?.segna('sposta')
 }
 // Annulla: il macchinario nuovo torna in negozio (soldi resi), quello spostato torna dov'era
@@ -719,7 +720,9 @@ let pileMat = null
 // colonne della fila davanti al capanno dove stanno le pile (la porta resta libera)
 const postiPile = (m) => Array.from({ length: m.w }, (_, c) => c).filter((c) => c !== m.c && !(m.w % 2 === 0 && c === m.c + 1))
 const livelloMag = () => { const L = C.edifici.magazzino.livelli; return L[Math.min(ED.magazzino.livello, L.length) - 1] }
-const tipiMag = () => { const L = C.edifici.magazzino.livelli; return L.slice(0, Math.min(ED.magazzino.livello, L.length)).flatMap((l) => l.tipi) }
+// un materiale che un macchinario gia' posato produce da solo (cerchio dalla saldatrice, gomma dalla gommatrice) non si ordina e non si tiene piu' in magazzino
+const prodottoDaMacchina = (k) => G.macchine.some((m) => m.nome !== 'magazzino' && C.macchine[m.nome]?.esce === k && !(G.su && G.su.m === m))
+const tipiMag = () => { const L = C.edifici.magazzino.livelli; return L.slice(0, Math.min(ED.magazzino.livello, L.length)).flatMap((l) => l.tipi).filter((k) => !prodottoDaMacchina(k)) }
 function rifaiMagazzino() {
   for (const o of pileMat || []) S.scena.remove(o)
   pileMat = []

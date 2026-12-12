@@ -152,12 +152,12 @@ button.riga:active { transform: scale(.97) }
 #avviso { position: fixed; z-index: 12; left: 50%; top: calc(72px + env(safe-area-inset-top)); transform: translate(-50%, -12px); background: var(--carta); color: var(--testo); padding: 12px 20px;
   border-radius: 16px; font-size: 17px; font-weight: 800; white-space: nowrap; box-shadow: 0 4px 12px rgb(20 12 0 / .3); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none }
 #avviso.si { opacity: 1; transform: translate(-50%, 0) }
-#posa { position: fixed; z-index: 6; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom) + var(--giu, 0px)); transform: translate(-50%, calc(100% + 60px + env(safe-area-inset-bottom) + var(--giu, 0px))); visibility: hidden; display: flex; align-items: center; gap: 12px;
+#posa { position: fixed; z-index: 6; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom) + var(--giu, 0px)); transform: translate(-50%, calc(100% + 60px + env(safe-area-inset-bottom) + var(--giu, 0px))); visibility: hidden; display: flex; align-items: center; gap: 16px;
   background: var(--carta); border-radius: 22px; padding: 8px; box-shadow: 0 4px 14px rgb(20 12 0 / .35); transition: transform .3s, visibility 0s .3s }
 #posa.si, #modo.si { transform: translate(-50%, 0); visibility: visible; transition: transform .3s, visibility 0s }
 #posa .tondo { width: 56px; height: 56px; color: var(--testo); box-shadow: none; background: var(--spento) }
 #posa .tasto { flex: none; height: 56px; padding: 0 20px; transition: transform .12s, opacity .2s }
-#posa .tasto.via { display: none }
+#posa .tasto.via { visibility: hidden; pointer-events: none }
 #modo { position: fixed; z-index: 6; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom) + var(--giu, 0px)); transform: translate(-50%, calc(100% + 60px + env(safe-area-inset-bottom) + var(--giu, 0px))); visibility: hidden; display: flex; align-items: center; gap: 10px;
   background: var(--carta); border-radius: 22px; padding: 8px 8px 8px 12px; box-shadow: 0 4px 14px rgb(20 12 0 / .35); transition: transform .3s, visibility 0s .3s }
 #modo img { width: 44px; height: 44px }
