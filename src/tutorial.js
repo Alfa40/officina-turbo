@@ -2,6 +2,7 @@
 // giusto e tocchi bloccati su tutto il resto. I passi si controllano da soli sullo stato del gioco ("fatto quando...").
 // Frasi in lingue/*.json (capannone.tutorial.*), premio in dati.json (capannone.tutorial.premio).
 export function creaTutorial({ G, C, TX, lavorano, avviso, suona, salva, conti, livello }) {
+  const IMPOSTAZIONI = ['azzera', 'annulla', 'suoni', 'vibra', 'tutorial'] // tasti della finestra impostazioni: mai bloccati
   const flag = () => G.tutFlag
   const servono = (n) => () => { if (G.soldi < n) { G.soldi = n; conti() } } // il tutorial non si blocca mai per le monete
   // tocco: cosa si può toccare nella scena; az: azioni delle finestre; mira: dove punta la manina / il contorno
@@ -109,7 +110,7 @@ export function creaTutorial({ G, C, TX, lavorano, avviso, suona, salva, conti, 
     // si può toccare questa cosa della scena?
     puoTocco(d) { const p = passo(); return !p || p.tocco.includes(chiaveTocco(d)) },
     puoTieni() { const p = passo(); return !p || !!p.tieni },
-    puoAz(az) { const p = passo(); return !p || p.az.includes(az) },
+    puoAz(az) { const p = passo(); return !p || p.az.includes(az) || IMPOSTAZIONI.includes(az) }, // i tasti delle impostazioni (anche Cancella progresso) valgono sempre
     chiaveTocco
   }
 }

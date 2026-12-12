@@ -12,6 +12,7 @@ const gradi = Math.PI / 180
 
 export function creaScena(tela, op = {}) {
   const r = new T.WebGLRenderer({ canvas: tela, antialias: true, powerPreference: 'high-performance' })
+  T.Texture.DEFAULT_ANISOTROPY = Math.min(8, r.capabilities.getMaxAnisotropy()) // le superfici viste di sbieco (pavimento, strisce, strada) restano nitide
   r.toneMapping = T.AgXToneMapping
   r.toneMappingExposure = N.esposizione
   r.shadowMap.enabled = true
@@ -29,7 +30,7 @@ export function creaScena(tela, op = {}) {
   lampada.shadow.radius = 4
   scena.add(lampada, lampada.target)
 
-  let rapporto = Math.min(devicePixelRatio || 1, 2)
+  let rapporto = Math.min(devicePixelRatio || 1, 3) // contorni nitidi sui telefoni a 3x; se i fotogrammi calano scende da solo (sotto)
   const misura = () => {
     r.setPixelRatio(rapporto)
     r.setSize(innerWidth, innerHeight, false)
@@ -122,7 +123,7 @@ export function creaScena(tela, op = {}) {
       stato.fps = Math.round(60 / somma)
       conto = somma = 0
       // telefono in difficoltà: meno punti, stessa scena
-      if (stato.fps < 42 && rapporto > 1) { rapporto = Math.max(1, rapporto - 0.25); misura() }
+      if (stato.fps < 42 && rapporto > 1) { rapporto = Math.max(1, rapporto - (stato.fps < 30 ? 0.5 : 0.25)); misura() }
     }
     ogni(dt)
     muoviCamera(dt)

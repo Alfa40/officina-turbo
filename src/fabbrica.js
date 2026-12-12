@@ -458,6 +458,7 @@ function solleva(m) {
 }
 // il macchinario non entra nei posti vietati: va verso il dito e si ferma sull'ultimo posto dove può stare (poi scivola lungo il bordo)
 function trascina(m, p) {
+  if (G.su && G.su.m === m) G.su.perno = null
   const fi = (p.x - X0) / Q - 0.5
   const fj = (p.y - Y0) / Q - 0.5
   const prima = [...m.ancora]
@@ -488,12 +489,15 @@ function trascina(m, p) {
   if (m.ancora.join() !== prima.join()) { aggiornaMacchina(m); suona.tac() }
 }
 function gira(m) {
+  // il perno resta lo stesso a ogni giro: ricalcolarlo dalla posizione arrotondata faceva scivolare il macchinario di mezzo quadretto a ogni giro
   const [rx, ry] = centroImpronta(m)
-  const fi = m.ancora[0] + rx
-  const fj = m.ancora[1] + ry
+  const perno = (G.su && G.su.m === m && G.su.perno) || [m.ancora[0] + rx, m.ancora[1] + ry]
   m.giro = (m.giro + 1) % 4
   m.angolo += Math.PI / 2
-  mettiCentro(m, fi, fj)
+  mettiCentro(m, perno[0], perno[1])
+  const [sx, sy] = centroImpronta(m)
+  const dopo = [m.ancora[0] + sx, m.ancora[1] + sy]
+  if (G.su && G.su.m === m) G.su.perno = Math.hypot(dopo[0] - perno[0], dopo[1] - perno[1]) > 0.75 ? dopo : perno // se i muri lo hanno spinto, il perno nuovo è dove sta ora
   aggiornaMacchina(m)
   suona.metallo()
 }

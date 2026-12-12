@@ -43,8 +43,9 @@ function texAsfalto() {
 }
 function texNumero(n) {
   const c = document.createElement('canvas')
-  c.width = c.height = 128
+  c.width = c.height = 256 // doppia risoluzione: i bordi restano netti da vicino
   const g = c.getContext('2d')
+  g.scale(2, 2)
   g.fillStyle = '#ece8dc'
   g.font = '800 104px Inter, system-ui, sans-serif'
   g.textAlign = 'center'
@@ -56,8 +57,10 @@ function texNumero(n) {
 }
 function texCartello(draw) {
   const c = document.createElement('canvas')
-  c.width = c.height = 128
-  draw(c.getContext('2d'))
+  c.width = c.height = 256
+  const g = c.getContext('2d')
+  g.scale(2, 2)
+  draw(g)
   const t = new T.CanvasTexture(c)
   t.colorSpace = T.SRGBColorSpace
   return t
@@ -77,8 +80,9 @@ function texLucchetto() {
 }
 function texStriscePericolo() {
   const c = document.createElement('canvas')
-  c.width = c.height = 128
+  c.width = c.height = 256
   const g = c.getContext('2d')
+  g.scale(2, 2)
   g.fillStyle = '#e8b62a'
   g.fillRect(0, 0, 128, 128)
   g.fillStyle = '#34343a'

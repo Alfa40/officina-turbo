@@ -22,7 +22,7 @@ export function creaBacheca({ scena, V, bacheca, quanti = 3, scala = 2 }) {
     tela.height = A
     const tex = new T.CanvasTexture(tela)
     tex.colorSpace = T.SRGBColorSpace
-    tex.anisotropy = 4
+    tex.anisotropy = 8
     const mat = new T.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.32, roughness: 0.9 })
     const f = new T.Mesh(new T.BoxGeometry(larg, alt, 0.012), [foglio, foglio, foglio, foglio, mat, foglio])
     const c = i % col

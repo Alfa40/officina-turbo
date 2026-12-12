@@ -42,13 +42,15 @@ export function creaSfondo(H) {
   // ---------- texture ----------
   function tex(w, h, disegna) {
     const c = document.createElement('canvas')
-    c.width = w
-    c.height = h
-    disegna(c.getContext('2d'), w, h)
+    c.width = w * 2 // doppia risoluzione: righe e bordi netti
+    c.height = h * 2
+    const g = c.getContext('2d')
+    g.scale(2, 2)
+    disegna(g, w, h)
     const t = new T.CanvasTexture(c)
     t.wrapS = t.wrapT = T.RepeatWrapping
     t.colorSpace = T.SRGBColorSpace
-    t.anisotropy = 4
+    t.anisotropy = 8
     return t
   }
   const lamiera = (col) => tex(64, 64, (g, w, h) => { // lamiera ondulata: strisce verticali
