@@ -1,0 +1,1156 @@
+{
+  "versioneSalvataggio": 1,
+  "azzeraVersione": 1,
+  "colori": {
+    "segno": 16040479,
+    "verde": "#4caf6a",
+    "giallo": "#f2b61c",
+    "rosso": "#d8493c"
+  },
+  "esposizione": 1,
+  "aggancio": 0.085,
+  "cerchio": {
+    "parte": -30,
+    "tolleranza": 5,
+    "valvola": [
+      -144,
+      -72,
+      0
+    ]
+  },
+  "gomma": {
+    "parte": 70,
+    "tolleranza": 14,
+    "perfetto": 3
+  },
+  "valvola": {
+    "tira": 62
+  },
+  "leve": {
+    "giro": 325,
+    "veloce": 4.2,
+    "scappa": 9
+  },
+  "aria": {
+    "alSecondo": 0.42,
+    "scatti": [
+      0.8,
+      1.2
+    ],
+    "giusta": 2.2,
+    "verde": 0.1,
+    "minima": 1.9,
+    "massima": 3.4,
+    "attesa": 900
+  },
+  "ghiera": {
+    "giri": 2.5
+  },
+  "pesi": {
+    "tagli": [
+      15,
+      25,
+      35,
+      45
+    ],
+    "lancio": 3,
+    "gira": 2.6,
+    "verde": 5
+  },
+  "coperchio": {
+    "parte": -75,
+    "tolleranza": 9,
+    "scatti": 4
+  },
+  "aiutoDopo": 0,
+  "aiutoAncora": 7,
+  "capannone": {
+    "soldi": 2500,
+    "scorteIniziali": {
+      "cerchio": 4,
+      "gomma": 4
+    },
+    "gemme": {
+      "cambio": [
+        {
+          "gemme": 5,
+          "monete": 1500
+        },
+        {
+          "gemme": 20,
+          "monete": 7000
+        },
+        {
+          "gemme": 60,
+          "monete": 24000
+        }
+      ],
+      "negozio": [
+        {
+          "id": "g1",
+          "gemme": 10,
+          "prezzo": "0,99 €"
+        },
+        {
+          "id": "g2",
+          "gemme": 60,
+          "prezzo": "4,99 €"
+        },
+        {
+          "id": "g3",
+          "gemme": 140,
+          "prezzo": "9,99 €"
+        }
+      ]
+    },
+    "esposizione": 1.35,
+    "macchine": {
+      "smontagomme": {
+        "misura": "piccolo",
+        "prezzo": 900,
+        "tempo": 6,
+        "scala": 1.75,
+        "livello": 1,
+        "entra": [
+          "cerchio",
+          "verniciato",
+          "lega"
+        ],
+        "oppure": "cerchio",
+        "usa": "gomma",
+        "esce": "montata"
+      },
+      "equilibratrice": {
+        "misura": "piccolo",
+        "prezzo": 1500,
+        "tempo": 6,
+        "scala": 1.75,
+        "livello": 1,
+        "entra": [
+          "montata"
+        ],
+        "esce": "equilibrata"
+      },
+      "pressa": {
+        "misura": "medio",
+        "prezzo": 3500,
+        "tempo": 8,
+        "scala": 1.25,
+        "livello": 2,
+        "entra": [],
+        "usa": "lamiera",
+        "esce": "grezzo"
+      },
+      "saldatrice": {
+        "misura": "medio",
+        "prezzo": 4200,
+        "tempo": 7,
+        "scala": 1.15,
+        "livello": 2,
+        "entra": [
+          "grezzo"
+        ],
+        "esce": "cerchio"
+      },
+      "verniciatura": {
+        "misura": "grande",
+        "prezzo": 9000,
+        "tempo": 9,
+        "scala": 1.1,
+        "livello": 4,
+        "entra": [
+          "cerchio",
+          "lega"
+        ],
+        "usa": "vernice",
+        "esce": "verniciato"
+      },
+      "imballo": {
+        "misura": "medio",
+        "prezzo": 12000,
+        "tempo": 5,
+        "scala": 1.15,
+        "livello": 5,
+        "entra": [
+          "equilibrata"
+        ],
+        "esce": "imballata"
+      },
+      "forno": {
+        "misura": "medio",
+        "prezzo": 22000,
+        "tempo": 10,
+        "scala": 1.15,
+        "livello": 6,
+        "entra": [],
+        "usa": "lingotto",
+        "esce": "colato"
+      },
+      "tornio": {
+        "misura": "medio",
+        "prezzo": 26000,
+        "tempo": 9,
+        "scala": 1.15,
+        "livello": 6,
+        "entra": [
+          "colato"
+        ],
+        "esce": "lega"
+      },
+      "gommatrice": {
+        "misura": "medio",
+        "prezzo": 40000,
+        "tempo": 8,
+        "scala": 1.1,
+        "livello": 8,
+        "entra": [],
+        "usa": "mescola",
+        "esce": "gomma"
+      }
+    },
+    "valori": {
+      "grezzo": 20,
+      "cerchio": 40,
+      "verniciato": 55,
+      "colato": 45,
+      "lega": 95,
+      "montata": 100,
+      "equilibrata": 140,
+      "imballata": 185,
+      "gomma": 30
+    },
+    "attesa": 3,
+    "spiazzo": 8,
+    "griglia": 1,
+    "margine": 1,
+    "tieni": 0.45,
+    "nastro": {
+      "pezzo": 300,
+      "velocita": 0.9,
+      "distanza": 0.7,
+      "scortaMacchina": 8,
+      "livello": 6,
+      "rami": 3,
+      "entrate": 2,
+      "entrateMat": 2
+    },
+    "operaio": {
+      "prezzo": 600,
+      "migliora": 400,
+      "passo": 1.3
+    },
+    "carico": 4,
+    "terreno": {
+      "est": {
+        "prezzo": 3000000,
+        "livello": 40
+      },
+      "nord": {
+        "prezzo": 1000000,
+        "livello": 30
+      }
+    },
+    "vista": {
+      "guarda": [
+        0.2,
+        0,
+        -1
+      ],
+      "largo": 20,
+      "alto": 19,
+      "su": 48,
+      "lato": 18
+    },
+    "zoom": [
+      0.45,
+      1.25
+    ],
+    "inclina": [
+      -30,
+      28
+    ],
+    "pulsa": 1.6,
+    "pressa": {
+      "corsa": 0.5,
+      "periodo": 2.4
+    },
+    "sole": {
+      "mappa": 2048,
+      "lato": 24
+    },
+    "ordine": [
+      "forno",
+      "tornio",
+      "pressa",
+      "saldatrice",
+      "verniciatura",
+      "smontagomme",
+      "equilibratrice",
+      "imballo",
+      "gommatrice"
+    ],
+    "inCasa": 1.15,
+    "lega": 1.7,
+    "stelle": {
+      "1": 0.6,
+      "2": 0.75,
+      "3": 0.9,
+      "4": 1,
+      "5": 1.2
+    },
+    "materiali": {
+      "cerchio": {
+        "prezzo": 22.5,
+        "livello": 1
+      },
+      "gomma": {
+        "prezzo": 30,
+        "livello": 1
+      },
+      "lamiera": {
+        "prezzo": 7,
+        "livello": 2
+      },
+      "vernice": {
+        "prezzo": 4,
+        "livello": 4
+      },
+      "lingotto": {
+        "prezzo": 18,
+        "livello": 6
+      },
+      "mescola": {
+        "prezzo": 9,
+        "livello": 8
+      }
+    },
+    "ordina": 4,
+    "porta": 4,
+    "magazzino": [
+      4.05,
+      -6.9
+    ],
+    "livelli": [
+      0,
+      60,
+      180,
+      366,
+      635,
+      1010,
+      1530,
+      2230,
+      3180,
+      4450,
+      6150,
+      8420,
+      11400,
+      15400,
+      20700,
+      27700,
+      36900,
+      49100,
+      65100,
+      86300,
+      114000,
+      151000,
+      199000,
+      263000,
+      347000,
+      458000,
+      604000,
+      795000,
+      1050000,
+      1380000,
+      1820000,
+      2310000,
+      2850000,
+      3450000,
+      4120000,
+      4840000,
+      5630000,
+      6490000,
+      7420000,
+      8430000,
+      9520000,
+      10700000,
+      12000000,
+      13300000,
+      14800000,
+      16400000,
+      18100000,
+      19900000,
+      21900000,
+      24000000,
+      26300000,
+      28700000,
+      31300000,
+      34000000,
+      37000000,
+      40100000,
+      43500000,
+      47100000,
+      51000000,
+      55100000,
+      59500000,
+      64200000,
+      69200000,
+      74500000,
+      80200000,
+      86200000,
+      92700000,
+      99600000,
+      107000000,
+      115000000,
+      123000000,
+      132000000,
+      141000000,
+      152000000,
+      162000000,
+      174000000,
+      186000000,
+      199000000,
+      213000000,
+      227000000,
+      243000000,
+      260000000,
+      277000000,
+      296000000,
+      316000000,
+      337000000,
+      360000000,
+      384000000,
+      410000000,
+      437000000,
+      466000000,
+      497000000,
+      530000000,
+      565000000,
+      602000000,
+      642000000,
+      684000000,
+      728000000,
+      776000000,
+      826000000
+    ],
+    "punti": 0.1,
+    "offline": {
+      "parte": 0.25,
+      "finestra": 1800,
+      "minimo": 60
+    },
+    "ruote": {
+      "citta": {
+        "livello": 1,
+        "valore": 1,
+        "scala": 1,
+        "spalla": 0.3,
+        "tasselli": 0
+      },
+      "fuoristrada": {
+        "livello": 3,
+        "valore": 1.35,
+        "scala": 1.12,
+        "spalla": 0.4,
+        "tasselli": 12
+      },
+      "furgone": {
+        "livello": 5,
+        "valore": 1.25,
+        "scala": 1.06,
+        "spalla": 0.34,
+        "tasselli": 0
+      },
+      "sportiva": {
+        "livello": 7,
+        "valore": 1.5,
+        "scala": 1,
+        "spalla": 0.2,
+        "tasselli": 0,
+        "cerchio": "lega"
+      },
+      "camion": {
+        "livello": 9,
+        "valore": 2,
+        "scala": 1.3,
+        "spalla": 0.36,
+        "tasselli": 8
+      }
+    },
+    "speciali": {
+      "livello": 3,
+      "ogni": 300,
+      "durata": 1200,
+      "quanti": [
+        2,
+        4
+      ],
+      "stelle": 5,
+      "paga": 2.5,
+      "massimo": 3,
+      "bancale": {
+        "x": -0.95,
+        "z": 0.5,
+        "terra": 0,
+        "lato": 0.8,
+        "alto": 0.1,
+        "passo": 0.17,
+        "posa": 1.1,
+        "arrivo": 0.9,
+        "daDestra": 1.4
+      },
+      "volo": {
+        "secondi": 1.6,
+        "arco": 1.2,
+        "pausa": 0.6
+      },
+      "extraLavoro": 0.25,
+      "tipi": {
+        "ruota": {
+          "strada": [
+            "smontagomme",
+            "equilibratrice"
+          ],
+          "peso": 3,
+          "ruota": true
+        },
+        "cerchio": {
+          "strada": [
+            "pressa",
+            "saldatrice"
+          ],
+          "peso": 2
+        },
+        "verniciato": {
+          "strada": [
+            "pressa",
+            "saldatrice",
+            "verniciatura"
+          ],
+          "peso": 2,
+          "verniciato": true
+        },
+        "lega": {
+          "strada": [
+            "forno",
+            "tornio"
+          ],
+          "peso": 2
+        },
+        "gomma": {
+          "strada": [
+            "gommatrice"
+          ],
+          "peso": 2
+        },
+        "imballata": {
+          "strada": [
+            "smontagomme",
+            "equilibratrice",
+            "imballo"
+          ],
+          "peso": 2,
+          "ruota": true,
+          "quanti": [
+            2,
+            3
+          ]
+        },
+        "ruotaVerniciata": {
+          "strada": [
+            "pressa",
+            "saldatrice",
+            "verniciatura",
+            "smontagomme",
+            "equilibratrice"
+          ],
+          "peso": 1,
+          "ruota": true,
+          "verniciato": true,
+          "quanti": [
+            2,
+            3
+          ]
+        },
+        "completa": {
+          "strada": [
+            "pressa",
+            "saldatrice",
+            "verniciatura",
+            "smontagomme",
+            "equilibratrice",
+            "imballo"
+          ],
+          "peso": 1,
+          "ruota": true,
+          "verniciato": true,
+          "quanti": [
+            1,
+            2
+          ]
+        }
+      }
+    },
+    "edifici": {
+      "magazzino": {
+        "posto": [
+          -5.5,
+          -3
+        ],
+        "misure": [
+          {
+            "w": 3,
+            "d": 2,
+            "modello": "capanno-1"
+          },
+          {
+            "w": 5,
+            "d": 3,
+            "modello": "capanno-2"
+          },
+          {
+            "w": 7,
+            "d": 3,
+            "modello": "capanno-3"
+          }
+        ],
+        "livelli": [
+          {
+            "prezzo": 0,
+            "scorta": 30,
+            "misura": 0,
+            "tipi": [
+              "cerchio",
+              "gomma"
+            ]
+          },
+          {
+            "prezzo": 1200,
+            "scorta": 45,
+            "misura": 0,
+            "tipi": [
+              "lamiera"
+            ]
+          },
+          {
+            "prezzo": 3000,
+            "scorta": 60,
+            "misura": 0,
+            "tipi": [
+              "vernice"
+            ]
+          },
+          {
+            "prezzo": 7000,
+            "scorta": 90,
+            "misura": 1,
+            "tipi": [
+              "lingotto"
+            ]
+          },
+          {
+            "prezzo": 15000,
+            "scorta": 120,
+            "misura": 1,
+            "tipi": [
+              "mescola"
+            ]
+          },
+          {
+            "prezzo": 30000,
+            "scorta": 160,
+            "misura": 1,
+            "tipi": []
+          },
+          {
+            "prezzo": 60000,
+            "scorta": 220,
+            "misura": 2,
+            "tipi": []
+          }
+        ]
+      },
+      "ufficio": {
+        "posto": [
+          6.5,
+          9.5
+        ],
+        "misure": [
+          {
+            "w": 3,
+            "d": 3,
+            "modello": "ufficio-1"
+          }
+        ],
+        "rifiniture": [
+          {
+            "prezzo": 0,
+            "modello": "ufficio-1"
+          },
+          {
+            "prezzo": 2500,
+            "modello": "ufficio-2"
+          },
+          {
+            "prezzo": 9000,
+            "modello": "ufficio-3"
+          }
+        ]
+      }
+    },
+    "consegne": {
+      "pausa": 4,
+      "velocitaRifornimenti": 20,
+      "bonusGrandi": 0.02,
+      "spazio": {
+        "valori": [
+          8,
+          12,
+          16,
+          20,
+          24,
+          28,
+          32,
+          36,
+          40,
+          44
+        ],
+        "prezzi": [
+          600,
+          960,
+          1540,
+          2460,
+          3930,
+          6290,
+          10070,
+          16110,
+          25770
+        ]
+      },
+      "velocita": {
+        "valori": [
+          1,
+          1.1,
+          1.2,
+          1.3,
+          1.4,
+          1.5,
+          1.6,
+          1.7,
+          1.8,
+          1.9
+        ],
+        "prezzi": [
+          720,
+          1150,
+          1840,
+          2950,
+          4720,
+          7550,
+          12080,
+          19330,
+          30920
+        ]
+      },
+      "camion": {
+        "valori": [
+          1,
+          1,
+          1,
+          2,
+          2,
+          2,
+          2,
+          3,
+          3,
+          4
+        ],
+        "prezzi": [
+          1200,
+          1920,
+          3070,
+          4920,
+          7860,
+          12580,
+          20130,
+          32210,
+          51540
+        ]
+      },
+      "grandi": {
+        "valori": [
+          4,
+          8,
+          12,
+          16,
+          20,
+          24,
+          28,
+          32,
+          36,
+          40
+        ],
+        "prezzi": [
+          840,
+          1340,
+          2150,
+          3440,
+          5510,
+          8810,
+          14090,
+          22550,
+          36080
+        ]
+      },
+      "partenzaMin": 4,
+      "maxCamion": 4,
+      "attesaPezzi": 15
+    },
+    "aiuto": {
+      "soglia": 150,
+      "premio": 300
+    },
+    "obiettivi": [
+      {
+        "id": "ruote",
+        "fonte": "ruote",
+        "passi": [
+          50,
+          200,
+          600,
+          1500,
+          4000
+        ],
+        "premi": [
+          {
+            "monete": 100
+          },
+          {
+            "monete": 250
+          },
+          {
+            "monete": 600,
+            "gemme": 2
+          },
+          {
+            "monete": 1200,
+            "gemme": 5
+          },
+          {
+            "monete": 3000,
+            "gemme": 10
+          }
+        ]
+      },
+      {
+        "id": "soldi",
+        "fonte": "soldi",
+        "passi": [
+          5000,
+          25000,
+          100000,
+          400000,
+          1500000
+        ],
+        "premi": [
+          {
+            "monete": 150
+          },
+          {
+            "monete": 400,
+            "gemme": 1
+          },
+          {
+            "monete": 1000,
+            "gemme": 2
+          },
+          {
+            "monete": 2500,
+            "gemme": 5
+          },
+          {
+            "monete": 6000,
+            "gemme": 10
+          }
+        ]
+      },
+      {
+        "id": "mano",
+        "fonte": "mano",
+        "passi": [
+          10,
+          40,
+          120,
+          300,
+          800
+        ],
+        "premi": [
+          {
+            "monete": 150
+          },
+          {
+            "monete": 300,
+            "mat": {
+              "gomma": 4
+            }
+          },
+          {
+            "monete": 700,
+            "gemme": 3
+          },
+          {
+            "monete": 1500,
+            "gemme": 6,
+            "mat": {
+              "cerchio": 10
+            }
+          },
+          {
+            "monete": 3500,
+            "gemme": 12
+          }
+        ]
+      },
+      {
+        "id": "macchine",
+        "fonte": "macchine",
+        "passi": [
+          2,
+          4,
+          6,
+          8,
+          9
+        ],
+        "premi": [
+          {
+            "monete": 200
+          },
+          {
+            "monete": 500,
+            "gemme": 2,
+            "mat": {
+              "cerchio": 6
+            }
+          },
+          {
+            "monete": 1500,
+            "gemme": 4
+          },
+          {
+            "monete": 3000,
+            "gemme": 8,
+            "mat": {
+              "gomma": 8
+            }
+          },
+          {
+            "monete": 6000,
+            "gemme": 15
+          }
+        ]
+      },
+      {
+        "id": "operai",
+        "fonte": "operai",
+        "passi": [
+          1,
+          3,
+          5,
+          8,
+          12
+        ],
+        "premi": [
+          {
+            "monete": 150
+          },
+          {
+            "monete": 400,
+            "gemme": 1
+          },
+          {
+            "monete": 900,
+            "gemme": 2
+          },
+          {
+            "monete": 2000,
+            "gemme": 5
+          },
+          {
+            "monete": 5000,
+            "gemme": 10
+          }
+        ]
+      },
+      {
+        "id": "camion",
+        "fonte": "camion",
+        "passi": [
+          10,
+          40,
+          100,
+          250,
+          600
+        ],
+        "premi": [
+          {
+            "monete": 100
+          },
+          {
+            "monete": 300,
+            "gemme": 1
+          },
+          {
+            "monete": 800,
+            "gemme": 3
+          },
+          {
+            "monete": 1800,
+            "gemme": 6
+          },
+          {
+            "monete": 4000,
+            "gemme": 12
+          }
+        ]
+      }
+    ],
+    "sfide": {
+      "giorno": {
+        "durata": 86400,
+        "quante": 3,
+        "pool": [
+          {
+            "fonte": "ruote",
+            "meta": 12,
+            "monete": 800,
+            "gemme": 1
+          },
+          {
+            "fonte": "mano",
+            "meta": 4,
+            "monete": 600,
+            "mat": {
+              "gomma": 3
+            }
+          },
+          {
+            "fonte": "camion",
+            "meta": 3,
+            "monete": 500,
+            "gemme": 1
+          },
+          {
+            "fonte": "soldi",
+            "meta": 3000,
+            "monete": 700
+          },
+          {
+            "fonte": "stelle5",
+            "meta": 5,
+            "monete": 800
+          }
+        ]
+      },
+      "settimana": {
+        "durata": 604800,
+        "quante": 3,
+        "pool": [
+          {
+            "fonte": "ruote",
+            "meta": 150,
+            "monete": 4000,
+            "gemme": 6
+          },
+          {
+            "fonte": "mano",
+            "meta": 20,
+            "monete": 5000,
+            "gemme": 8
+          },
+          {
+            "fonte": "camion",
+            "meta": 25,
+            "monete": 4500,
+            "gemme": 5
+          },
+          {
+            "fonte": "soldi",
+            "meta": 40000,
+            "monete": 6000,
+            "gemme": 8
+          },
+          {
+            "fonte": "stelle5",
+            "meta": 40,
+            "monete": 5500,
+            "gemme": 7,
+            "mat": {
+              "cerchio": 10
+            }
+          }
+        ]
+      },
+      "cresceMeta": 0.2,
+      "crescePremio": 0.15
+    },
+    "bacheca": {
+      "scala": 2
+    },
+    "tutorial": {
+      "premio": {
+        "cerchio": 20,
+        "gomma": 20
+      }
+    },
+    "impost": {
+      "versione": "2026-12-12",
+      "crediti": [
+        "three.js (MIT)",
+        "Inter (OFL)",
+        "Poly Haven (CC0)",
+        "Blender"
+      ]
+    }
+  },
+  "mano": {
+    "posto": [
+      0,
+      2
+    ],
+    "segui": {
+      "prendi": 0.16,
+      "avanti": 0.1,
+      "fuori": 0.13,
+      "tolleranza": 0.045
+    },
+    "pressa": {
+      "corsa": 0.5
+    },
+    "tieni": {
+      "sale": 0.38,
+      "verde": [
+        0.66,
+        0.86
+      ]
+    },
+    "trascina": {
+      "prendi": 0.3,
+      "aggancio": 0.25
+    },
+    "copri": {
+      "celle": 10,
+      "pennello": 0.06,
+      "passata": 0.35,
+      "basta": 0.95,
+      "cola": 3,
+      "colori": [
+        10133155,
+        3027512,
+        4210759
+      ]
+    },
+    "tocca": {
+      "vicino": 44
+    },
+    "spazio": 4.6
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Officina Turbo",
+  "short_name": "Officina Turbo",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#ece8e1",
+  "theme_color": "#ece8e1",
+  "icons": [{ "src": "img/icona.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

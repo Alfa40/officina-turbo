@@ -1,0 +1,235 @@
+@font-face { font-family: Inter; src: url(font/inter.woff2) format('woff2'); font-weight: 100 900; font-display: swap }
+:root {
+  --fondo: #ece8e1; --carta: #fbf9f5; --testo: #2a2826; --piano: #8a8378; --riga: #ddd6ca;
+  --forte: #e58a1f; --forte-giu: #b96a10; --su-forte: #2a1a05; --verde: #4caf6a; --spento: #cfc7b9;
+  --sfondo-scena: #2a2826; --raggio: 22px; --bordo: max(12px, env(safe-area-inset-left));
+}
+@media (prefers-color-scheme: dark) {
+  :root { --fondo: #24221f; --carta: #34312d; --testo: #f4efe6; --piano: #b0a798; --riga: #4a4640; --spento: #5b564e }
+}
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none }
+html, body { height: 100%; height: 100dvh; overflow: hidden; overscroll-behavior: none; touch-action: none; background: var(--fondo); color: var(--testo);
+  font-family: Inter, system-ui, sans-serif; font-weight: 600 }
+button, a { font: inherit; color: inherit; text-decoration: none; border: 0; cursor: pointer; touch-action: manipulation }
+button:active, a.carta:active, .tasto:active { transform: scale(.94) }
+button, .tasto, a.carta { transition: transform .12s }
+svg { display: block }
+
+/* elenco degli esempi */
+.elenco { height: 100%; display: flex; flex-direction: column; gap: 14px; padding: calc(16px + env(safe-area-inset-top)) var(--bordo) calc(16px + env(safe-area-inset-bottom));
+  max-width: 560px; margin: 0 auto }
+a.carta { flex: 1; min-height: 0; position: relative; border-radius: var(--raggio); overflow: hidden; background: var(--carta); box-shadow: 0 2px 0 var(--riga), 0 10px 24px rgb(60 45 20 / .16) }
+a.carta img { width: 100%; height: 100%; object-fit: cover; display: block }
+a.carta b { position: absolute; left: 12px; bottom: 12px; background: var(--carta); padding: 10px 18px; border-radius: 16px; font-size: 20px; font-weight: 800 }
+
+/* scena a tutto schermo */
+#tela { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: var(--sfondo-scena) }
+#velo { position: fixed; inset: 0; background: var(--fondo); display: grid; place-content: center; justify-items: center; gap: 22px; z-index: 20; transition: opacity .45s }
+#velo.via { opacity: 0; pointer-events: none }
+#dissolvi { position: fixed; inset: 0; z-index: 8; background: #2a2826; opacity: 0; pointer-events: none; transition: opacity .35s }
+#dissolvi.si { opacity: 1; pointer-events: auto }
+#velo svg { width: 96px; height: 96px; animation: rotola 1.5s linear infinite }
+@keyframes rotola { to { transform: rotate(360deg) } }
+.barra { width: 180px; height: 12px; border-radius: 6px; background: var(--spento); overflow: hidden }
+.barra i { display: block; height: 100%; width: 100%; background: var(--forte); border-radius: 6px; transform-origin: left; transform: scaleX(0); transition: transform .3s }
+#velo p { max-width: 260px; text-align: center }
+#foto { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; opacity: 0 }
+
+.sopra { position: fixed; z-index: 5; left: var(--bordo); right: var(--bordo); top: calc(10px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 8px; pointer-events: none }
+.sopra > * { pointer-events: auto }
+.tondo { width: 50px; height: 50px; flex: none; border-radius: 17px; background: var(--carta); display: grid; place-items: center; box-shadow: 0 3px 8px rgb(20 12 0 / .3) }
+.tondo svg { width: 26px; height: 26px }
+.passi { flex: 1; min-width: 0; height: 50px; background: var(--carta); border-radius: 17px; padding: 7px 13px 9px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 3px 8px rgb(20 12 0 / .3) }
+.passi b { font-size: 16px; font-weight: 800; line-height: 20px; text-align: center; white-space: nowrap }
+.passi div { display: flex; gap: 4px }
+.passi i { flex: 1; height: 7px; border-radius: 4px; background: var(--spento); transition: background .3s }
+.passi i.fatto { background: var(--verde) }
+.passi i.ora { background: var(--forte) }
+
+.scelta-stile { position: fixed; z-index: 5; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(420px, calc(100% - 24px)); display: flex; gap: 8px;
+  background: var(--carta); border-radius: 24px; padding: 8px; box-shadow: 0 4px 14px rgb(20 12 0 / .35) }
+.scelta-stile button { flex: 1; min-width: 0; height: 60px; border-radius: 17px; background: none; display: grid; align-content: center; justify-items: center; font-size: 13px; color: var(--piano) }
+.scelta-stile button b { font-size: 21px; font-weight: 900; line-height: 24px; color: var(--testo) }
+.scelta-stile button.si { background: var(--forte); color: var(--su-forte) }
+.scelta-stile button.si b { color: var(--su-forte) }
+
+/* mano che mostra il gesto */
+#mano { position: fixed; left: 0; top: 0; width: 64px; height: 64px; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .25s; margin: -8px 0 0 -24px }
+#mano.si { opacity: 1 }
+
+/* risultato */
+#fine { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 480px; background: var(--carta); border-radius: 28px 28px 0 0; padding: 20px 16px calc(18px + env(safe-area-inset-bottom));
+  transform: translateY(calc(100% + 40px)); visibility: hidden; transition: transform .4s cubic-bezier(.2, .9, .3, 1), visibility 0s .4s; box-shadow: 0 -6px 20px rgb(20 12 0 / .3); max-height: 50% }
+#fine.si { transform: none; visibility: visible; transition: transform .4s cubic-bezier(.2, .9, .3, 1), visibility 0s }
+.stelle { display: flex; justify-content: center; gap: 6px }
+.stelle svg { width: 50px; height: 50px; fill: var(--spento) }
+.stelle svg.si { fill: #f2b61c; animation: salta .4s backwards }
+@keyframes salta { from { transform: scale(.2) } 60% { transform: scale(1.2) } }
+.voti { display: flex; justify-content: center; gap: 8px; margin: 14px 0 16px }
+.voti span { flex: 1; max-width: 82px; text-align: center; font-size: 12px; color: var(--piano); min-width: 0 }
+.voti b { display: block; font-size: 19px; font-weight: 800; color: var(--testo) }
+.voti .male b { color: #d8493c }
+.tasti { display: flex; gap: 10px }
+.tasto { flex: 1; height: 58px; border-radius: 19px; background: var(--spento); color: var(--testo); font-size: 18px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px }
+.tasto.forte { background: var(--forte); color: var(--su-forte); box-shadow: 0 4px 0 var(--forte-giu) }
+.tasto svg { width: 26px; height: 26px }
+#video { position: fixed; inset: 0; z-index: 30; background: var(--fondo); display: none; place-content: center; justify-items: center; gap: 20px; font-size: 20px }
+#video.si { display: grid }
+#fps { position: fixed; z-index: 9; left: 8px; bottom: 8px; font-size: 13px; background: var(--carta); padding: 4px 8px; border-radius: 8px }
+@media (prefers-reduced-motion: reduce) { #velo svg { animation-duration: 4s } .stelle svg.si { animation: none } }
+
+/* ---------- capannone ---------- */
+.conto { height: 50px; flex: 1; min-width: 0; max-width: 150px; background: var(--carta); border-radius: 17px; display: flex; align-items: center; gap: 7px; padding: 0 12px; box-shadow: 0 3px 8px rgb(20 12 0 / .3) }
+.conto svg { width: 26px; height: 26px; flex: none }
+.conto b { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap }
+.conto.salta b { animation: salta .35s }
+.sopra .tondo:last-child { margin-left: auto }
+#velo-scheda { position: fixed; inset: 0; z-index: 9; display: none }
+#velo-scheda.si { display: block }
+#scheda { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 480px; height: 50%; display: flex; flex-direction: column; background: var(--carta);
+  border-radius: 28px 28px 0 0; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 24px rgb(20 12 0 / .25); transform: translateY(calc(100% + 40px)); visibility: hidden;
+  transition: transform .3s, height .25s, border-radius .25s, visibility 0s .3s }
+#scheda.si { transform: none; visibility: visible; transition: transform .3s, height .25s, border-radius .25s, visibility 0s }
+#scheda.tutta { height: 100%; max-width: none; border-radius: 0; padding-top: calc(12px + env(safe-area-inset-top)) }
+#scheda header { display: flex; align-items: center; gap: 8px; flex: none; margin-bottom: 8px }
+#scheda h2 { flex: 1; min-width: 0; font-size: 21px; font-weight: 800; line-height: 32px; margin: 0 0 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+#scheda .chiudi, #scheda .allarga { flex: none; width: 52px; height: 52px; border-radius: 17px; background: var(--spento); display: grid; place-items: center }
+#scheda .chiudi svg, #scheda .allarga svg { width: 26px; height: 26px }
+#scheda .schede { display: flex; gap: 8px; flex: none; margin-bottom: 10px }
+#scheda .schede button { flex: 1; height: 48px; border-radius: 16px; background: var(--fondo); color: var(--piano); font-size: 16px; font-weight: 800 }
+#scheda .schede button.su { background: var(--forte); color: var(--su-forte); box-shadow: 0 3px 0 var(--forte-giu) }
+#scheda .dentro { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y }
+#scheda .dentro > * { flex: none }
+.numeri { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.numeri div { background: var(--fondo); border-radius: 18px; padding: 10px 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 92px; justify-content: center }
+.numeri svg { width: 26px; height: 26px; color: var(--piano) }
+.numeri b { font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 28px }
+.numeri small { font-size: 13px; color: var(--piano) }
+.stato { display: flex; align-items: center; gap: 10px; background: var(--fondo); border-radius: 18px; padding: 12px 14px; font-size: 17px; font-weight: 800 }
+.stato i { width: 16px; height: 16px; border-radius: 50%; background: #8fbf8f; flex: none }
+.stato.ferma i { background: #e7a094 }
+.stato.attesa i { background: #e8c872 }
+.stato span { margin-left: auto; font-size: 14px; font-weight: 700; color: var(--piano) }
+.barre { display: flex; flex-direction: column; gap: 10px; background: var(--fondo); border-radius: 18px; padding: 12px 14px }
+.barre > div { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; font-size: 15px; font-weight: 700 }
+.barre small { font-size: 14px; color: var(--piano); font-weight: 700; font-variant-numeric: tabular-nums }
+.bar { grid-column: 1 / -1; height: 12px; border-radius: 6px; background: var(--spento); overflow: hidden }
+.bar i { display: block; height: 100%; border-radius: 6px; background: var(--forte) }
+.bar.verde i { background: #8fbf8f }
+.passaggio { display: flex; align-items: center; gap: 8px; background: var(--fondo); border-radius: 18px; padding: 12px 14px; font-size: 15px; font-weight: 800 }
+.passaggio span { flex: 1; text-align: center }
+.passaggio svg { width: 22px; height: 22px; flex: none; color: var(--piano) }
+.scheda-riga { display: flex; align-items: center; gap: 12px; background: var(--fondo); border-radius: 18px; padding: 10px 10px 10px 14px; min-height: 76px }
+.scheda-riga .nome { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px }
+.scheda-riga .nome b { font-size: 17px; font-weight: 800 }
+.scheda-riga .nome span { font-size: 14px; color: var(--piano); font-weight: 700 }
+.scheda-riga .nome em { font-style: normal; font-size: 15px; font-weight: 800 }
+.scheda-riga .tasto { flex: none; height: 52px; padding: 0 14px; min-width: 104px }
+.storia { display: flex; align-items: flex-end; gap: 3px; height: 96px; background: var(--fondo); border-radius: 18px; padding: 10px }
+.storia i { flex: 1; min-height: 3px; border-radius: 3px; background: var(--forte) }
+.titoletto { font-size: 15px; font-weight: 800; color: var(--piano); margin: 4px 4px 0 }
+.lista { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; min-height: 0 }
+.riga { display: flex; align-items: center; gap: 12px; background: var(--fondo); border-radius: 18px; padding: 8px 10px 8px 8px; min-height: 76px }
+.riga img, .riga .ico { width: 64px; height: 64px; flex: none }
+.riga .ico { padding: 6px; box-sizing: border-box; filter: drop-shadow(0 3px 3px rgb(20 12 0 / .25)) }
+button.riga { border: 0; font: inherit; color: inherit; text-align: left; width: 100%; cursor: pointer; transition: transform .1s }
+button.riga:active { transform: scale(.97) }
+.riga.scelta { background: var(--forte); color: #fff }
+.riga.scelta .nome span { color: #fff }
+.lista.modelli { margin: 10px 0; max-height: 34vh }
+.riga .nome { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px }
+.riga .nome b { font-size: 17px; font-weight: 800 }
+.riga .nome span { font-size: 14px; color: var(--piano); display: flex; align-items: center; gap: 5px }
+.riga .tasto { flex: none; height: 52px; padding: 0 14px; min-width: 104px }
+.prezzo { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums }
+.prezzo svg { width: 18px; height: 18px }
+.dati { display: flex; gap: 8px; margin: 2px 0 14px }
+.dati span { flex: 1; background: var(--fondo); border-radius: 16px; padding: 10px 6px; text-align: center; font-size: 13px; color: var(--piano) }
+.dati b { display: block; font-size: 20px; font-weight: 800; color: var(--testo) }
+.traguardo { background: var(--fondo); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 16px }
+.traguardo i { display: block; height: 10px; border-radius: 5px; background: var(--spento); overflow: hidden }
+.traguardo i::after { content: ''; display: block; height: 100%; width: var(--q); background: var(--verde); border-radius: 5px }
+#avviso { position: fixed; z-index: 12; left: 50%; top: calc(72px + env(safe-area-inset-top)); transform: translate(-50%, -12px); background: var(--carta); color: var(--testo); padding: 12px 20px;
+  border-radius: 16px; font-size: 17px; font-weight: 800; white-space: nowrap; box-shadow: 0 4px 12px rgb(20 12 0 / .3); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none }
+#avviso.si { opacity: 1; transform: translate(-50%, 0) }
+#posa { position: fixed; z-index: 6; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom) + var(--giu, 0px)); transform: translate(-50%, calc(100% + 60px + env(safe-area-inset-bottom) + var(--giu, 0px))); visibility: hidden; display: flex; align-items: center; gap: 12px;
+  background: var(--carta); border-radius: 22px; padding: 8px; box-shadow: 0 4px 14px rgb(20 12 0 / .35); transition: transform .3s, visibility 0s .3s }
+#posa.si, #modo.si { transform: translate(-50%, 0); visibility: visible; transition: transform .3s, visibility 0s }
+#posa .tondo { width: 56px; height: 56px; color: var(--testo); box-shadow: none; background: var(--spento) }
+#posa .tasto { flex: none; height: 56px; padding: 0 20px; transition: transform .12s, opacity .2s }
+#posa .tasto.via { display: none }
+#modo { position: fixed; z-index: 6; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom) + var(--giu, 0px)); transform: translate(-50%, calc(100% + 60px + env(safe-area-inset-bottom) + var(--giu, 0px))); visibility: hidden; display: flex; align-items: center; gap: 10px;
+  background: var(--carta); border-radius: 22px; padding: 8px 8px 8px 12px; box-shadow: 0 4px 14px rgb(20 12 0 / .35); transition: transform .3s, visibility 0s .3s }
+#modo img { width: 44px; height: 44px }
+#modo b { font-size: 20px; font-weight: 800; min-width: 30px; font-variant-numeric: tabular-nums }
+#modo .tasto { flex: none; height: 52px; padding: 0 22px }
+
+/* livello della fabbrica in alto: anello che si riempie e numero dentro */
+.conto.livello { flex: none; width: 64px; justify-content: center; position: relative; padding: 0 }
+.conto.livello svg { width: 40px; height: 40px }
+.conto.livello b { position: absolute; font-size: 16px }
+.conto.livello.nuovo::after { content: ''; position: absolute; top: 6px; right: 8px; width: 12px; height: 12px; border-radius: 50%; background: var(--forte); box-shadow: 0 0 0 2px var(--carta) }
+#liv-anello { transition: stroke-dashoffset .5s }
+.prezzo.chiuso { color: var(--piano); font-size: 15px; font-weight: 800 }
+.grande { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 34px; font-weight: 900; padding: 8px 0 14px }
+.grande svg { width: 40px; height: 40px }
+
+/* lavoro a mano: barra da riempire tenendo premuto, con la zona verde (due righe verdi) */
+#misura { position: fixed; z-index: 5; right: 16px; top: 50%; width: 38px; height: 46%; transform: translate(160%, -50%); visibility: hidden; background: var(--carta); pointer-events: none;
+  border-radius: 19px; padding: 6px; box-shadow: 0 3px 10px rgb(20 12 0 / .3); transition: transform .3s, visibility 0s .3s }
+#misura.si { transform: translate(0, -50%); visibility: visible; transition: transform .3s, visibility 0s }
+#misura div { position: relative; height: 100%; border-radius: 13px; overflow: hidden; background: var(--spento) }
+#misura i { position: absolute; left: 0; right: 0; bottom: 0; height: var(--v, 0%); background: var(--forte) }
+#misura b { position: absolute; left: 0; right: 0; bottom: var(--da, 70%); height: calc(var(--a, 85%) - var(--da, 70%)); border-top: 4px solid var(--verde); border-bottom: 4px solid var(--verde); box-sizing: border-box }
+
+/* Video per le monete: compare solo quando serve */
+#aiuto { display: none }
+#aiuto.si { display: grid }
+.pubb-finta { position: fixed; inset: 0; z-index: 60; background: #3a3632; color: #fff; display: grid; place-items: center; text-align: center; font-weight: 800; font-size: 22px }
+.pubb-finta .conto { font-size: 72px }
+
+/* bacheca: premi, gradini, gemme */
+.conto.gemma b { color: #3b6fa8 }
+.premi { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 15px; font-weight: 800 }
+.premi > span { display: inline-flex; align-items: center; gap: 4px }
+.premi svg, .premi img { width: 22px; height: 22px }
+.scheda-riga .nome svg { width: 24px; height: 24px; vertical-align: middle; flex: none }
+.gradini { display: flex; gap: 5px; margin-top: 6px }
+.gradini i { flex: 1; height: 8px; border-radius: 4px; background: var(--spento) }
+.gradini i.fatto { background: #8fbf8f }
+.gradini i.ora { background: var(--forte) }
+.titoletto.t { display: flex; justify-content: space-between; align-items: center }
+.scheda-riga .nome .iconato { display: flex; align-items: center; gap: 6px }
+.barre { display: flex; flex-direction: column; gap: 10px; margin-top: 10px }
+.barra { width: 100%; height: 64px; border-radius: 22px; background: var(--spento); color: var(--testo); font-size: 20px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 10px; transition: transform .1s }
+.barra:active { transform: scale(.97) }
+.barra svg { width: 30px; height: 30px }
+.barra.forte { height: 72px; background: var(--forte); color: var(--su-forte); box-shadow: 0 4px 0 var(--forte-giu) }
+.coppia { display: flex; gap: 8px; flex: none }
+.coppia .tasto { min-width: 0; padding: 0 12px; flex: none }
+.coppia .tasto svg { width: 22px; height: 22px }
+
+/* scheda tecnica del macchinario */
+.scheda-riga.tocca { cursor: pointer }
+.testa-tec { display: flex; gap: 8px; align-items: center }
+.testa-tec .scheda-riga { flex: 1; min-width: 0; min-height: 68px }
+.indietro { flex: none; width: 52px; height: 52px; padding: 0 }
+.numeri.piccoli div { min-height: 68px }
+.numeri.piccoli svg { width: 22px; height: 22px }
+.indietro svg { width: 26px; height: 26px; transform: scaleX(-1) }
+.catena { display: flex; flex-wrap: wrap; gap: 8px }
+.catena .chip { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 72px; min-height: 68px; padding: 4px 8px; border-radius: 18px; background: var(--fondo); color: var(--testo); font: inherit }
+.catena .chip img { width: 40px; height: 40px }
+.catena .chip svg { width: 36px; height: 36px; color: var(--piano) }
+.catena .chip small { font-size: 12px; font-weight: 800; color: var(--piano) }
+.testa-tec .scheda-riga .tasto { min-width: 88px; padding: 0 10px }
+.testa-tec .scheda-riga .nome b { font-size: 16px }
+
+/* tutorial: striscia in alto con il passo e una frase; contorno sul tasto da toccare */
+#tutorial { position: fixed; z-index: 11; left: 12px; right: 12px; top: calc(68px + env(safe-area-inset-top)); display: none; align-items: center; gap: 12px; background: var(--carta); color: var(--testo);
+  border-radius: 20px; padding: 10px 14px; box-shadow: 0 3px 10px rgb(20 12 0 / .22); font-size: 16px; font-weight: 800; line-height: 20px }
+#tutorial.si { display: flex }
+#tutorial b { flex: none; min-width: 48px; height: 36px; border-radius: 18px; background: var(--forte); color: var(--su-forte); display: grid; place-items: center; font-size: 15px; padding: 0 8px }
+body.tut #avviso { top: calc(140px + env(safe-area-inset-top)) }
+.tut-qui { outline: 5px solid var(--forte); outline-offset: 3px; animation: tutPulsa 1s ease-in-out infinite }
+@keyframes tutPulsa { 50% { transform: scale(1.05) } }

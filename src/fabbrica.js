@@ -1,0 +1,2341 @@
+// Esempio del capannone visto dall'alto (dati finti): si compra un macchinario dall'ufficio e lo si mette dove si vuole
+// sulla griglia (si trascina e si gira); tenendolo premuto si sposta. Si assume un operaio che lo fa lavorare. I pezzi
+// aspettano sui tavolini, passano al macchinario dopo (a mano o su un nastro a rulli disegnato col dito, un pezzo per
+// quadretto), finiscono sul bancale dello spiazzo e il furgone del cliente li porta via.
+import * as T from 'three'
+import { creaScena } from './scena.js'
+import { TESTI, N } from './dati.js'
+import { creaMano, creaMovimenti, cade, piano, limita, vibraAccesa, cambiaVibra } from './aiuti.js'
+import { sveglia, suona, cambiaSuoni, suoniAccesi } from './suoni.js'
+import { bloccaTocchiBrowser } from './tocchi.js'
+import { creaCatena } from './catena.js'
+import { leggi, scrivi, azzera, azzeraORipristina } from './salvataggio.js'
+import { creaFinestra } from './finestra.js'
+import { mostraPremio } from './pubblicita.js'
+import { compra } from './acquisti.js'
+import { creaSchermate } from './schermate.js'
+import { creaObiettivi } from './obiettivi.js'
+import { creaBacheca } from './bacheca.js'
+import { creaTerreni } from './terreni.js'
+import { creaTutorial } from './tutorial.js'
+import { creaEsterno, muoviEsterno, apriPosti, percorsoCamion, POSTI } from './esterno.js'
+
+bloccaTocchiBrowser()
+const $ = (s) => document.querySelector(s)
+const TX = TESTI.capannone
+const C = N.capannone
+const K = creaCatena(C)
+const V = (x, y, z = 0) => new T.Vector3(x, z, -y) // dal disegno di Blender (y verso il fondo) alla scena
+const lavorano = () => G.macchine.filter((m) => !m.edificio)
+const G = { soldi: C.soldi, gemme: 0, terreni: { nord: false, est: false }, ob: {}, sf: {}, punti: 0, speciali: [], inCorso: 0, prossimoSpeciale: 0, mat: { ...C.scorteIniziali }, ordini: [], storia: [], tot: { fatti: 0, venduti: 0, ruote: {}, stelle: {} }, alSecondo: 0, macchine: [], operai: [], pila: [], venduto: 0, furgoni: [], prenotati: 0, consegne: { spazio: 1, velocita: 1, camion: 1, grandi: 1 }, guida: 0, tut: 0, tutN: 0, tutNFatto: false, rifaiMini: false, tutFlag: {}, tutFatto: false, quant: 1, arrivano: 0, su: null, nastroModo: false, disegno: null, scorta: 0 }
+let S, Z, mano
+// consegne: ogni voce ha dei livelli (valori e prezzi in dati.json → consegne)
+const CS = C.consegne
+const livCons = (v) => G.consegne[v]
+// i camion non superano maxCamion (dati.json): 3 nel reparto ruote, di più nei reparti futuri
+const valCons = (v, l = G.consegne[v]) => (v === 'camion' ? Math.min(CS.maxCamion, CS[v].valori[l - 1]) : CS[v].valori[l - 1])
+const capSpiazzo = () => valCons('spazio')
+const bonusCamion = () => 1 + CS.bonusGrandi * (livCons('grandi') - 1)
+const mov = creaMovimenti()
+
+// ---------- numeri corti ----------
+const ICONA_VIDEO = '<svg viewBox="0 0 24 24"><rect x="2" y="4.500" width="20" height="15" rx="4.500" fill="currentColor"/><path d="M10 8.800v6.400l5.400-3.200z" fill="#e58a1f"/></svg>'
+const corto = (n) => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1).replace('.', ',') + 'K' : Math.round(n).toLocaleString('it')
+const MONETA = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#f2b61c"/><circle cx="12" cy="12" r="6.6" fill="none" stroke="#b97f0c" stroke-width="1.6"/></svg>'
+function conti(salta) {
+  $('#soldi').textContent = corto(G.soldi)
+  $('#gemme').textContent = corto(G.gemme)
+  if (salta) { const c = $('#soldi').parentElement; c.classList.remove('salta'); void c.offsetWidth; c.classList.add('salta') }
+}
+
+// ---------- avviso di una riga, sparisce da solo ----------
+let avvisoT = 0
+function avviso(t) {
+  const a = $('#avviso')
+  a.textContent = t
+  a.classList.add('si')
+  clearTimeout(avvisoT)
+  avvisoT = setTimeout(() => a.classList.remove('si'), 2000)
+}
+
+// ---------- finestra a schede: mezza pagina che si apre a tutta (finestra.js); le schermate sono in schermate.js ----------
+let tut = null
+const FIN = creaFinestra({ sveglia, suona, puo: (az, v) => !tut || tut.puoAz(az, v), dopo: () => tut?.aggiorna(), testi: { allarga: TX.ui.allarga, riduci: TX.ui.riduci } })
+const chiudi = () => FIN.chiudi()
+// finestra semplice con una sola scheda
+function apri(titolo, html, az = {}) { FIN.apri({ titolo, schede: [{ id: 'u', nome: titolo, html: () => html }], az }) }
+const tasto = (az, testo, v = '', prezzo) => `<button class="tasto forte" data-az="${az}" data-v="${v}">${testo}${prezzo ? `<span class="prezzo">${MONETA}${corto(prezzo)}</span>` : ''}</button>`
+const dati = (voci) => `<div class="dati">${voci.map(([k, v]) => `<span><b>${v}</b>${k}</span>`).join('')}</div>`
+
+function paga(n) {
+  if (G.soldi < n) { avviso(TX.pochi); return false }
+  G.soldi -= n
+  conti()
+  return true
+}
+
+// ---------- livello della fabbrica: ogni pezzo venduto dà punti; salendo si sblocca altro ----------
+const livelloOra = () => K.livello(G.punti).l
+const sbloccato = (lv) => livelloOra() >= (lv || 1)
+function guadagno(soldi) {
+  const prima = livelloOra()
+  G.punti += soldi * C.punti
+  G.tot.soldi = (G.tot.soldi || 0) + soldi
+  G.storia.push([Date.now(), soldi])
+  const ora = livelloOra()
+  mostraLivello()
+  if (ora > prima) { suona.bene(); avviso(`${TX.nuovoLivello}: ${ora}`) }
+  salva()
+}
+function mostraLivello() {
+  const L = K.livello(G.punti)
+  $('#liv-n').textContent = L.l
+  $('#liv-anello').style.strokeDashoffset = String(100 - Math.round(L.q * 100))
+}
+// la bacheca: fogli con i progressi veri e numero dei premi da ritirare (si rifà solo se cambia qualcosa)
+function aggiornaBacheca() {
+  if (!OB || !bacheca3d) return
+  if (OB.aggiorna()) salva()
+  const n = G.guida >= 3 ? OB.pronti() : 0
+  bacheca3d.aggiorna(G.speciali.map((o) => ({ ...o, lavori: stradaOrdine(o).length })), n)
+}
+// ---------- ordini speciali: sulla bacheca ci sono fino a 3 ordini; se ne accetta uno e il lavoro a mano parte da solo, pezzo dopo pezzo ----------
+const segnaSpeciale = () => $('#livello').classList.toggle('nuovo', G.speciali.some((o) => !o.accettato))
+const ordineInCorso = () => G.speciali.find((o) => o.id === G.inCorso) || null
+// ogni ordine chiede un prodotto finito (tipo) e una strada di macchinari: corti pagano meno, lunghi di più (C.speciali.tipi)
+const tipoOrdine = (o) => C.speciali.tipi[o.tipo] || C.speciali.tipi.ruota
+const stradaOrdine = (o) => tipoOrdine(o).strada
+const stadioOrdine = (o) => C.macchine[stradaOrdine(o).at(-1)].esce
+const moltiplicaLavori = (o) => 1 + C.speciali.extraLavoro * (stradaOrdine(o).length - 1)
+// il pezzo finito è quello che chiede l'ordine?
+const combacia = (o, p) => p.stadio === stadioOrdine(o) && (!tipoOrdine(o).ruota || (p.modello || 'citta') === o.modello) && (!tipoOrdine(o).verniciato || p.verniciato) && p.stelle >= o.stelle
+// premio previsto di tutto l'ordine
+function valorePrevisto(o) {
+  const un = K.valore({ stadio: stadioOrdine(o), tipo: stradaOrdine(o).includes('forno') ? 'lega' : 'acciaio', inCasa: true, stelle: o.stelle, modello: o.modello })
+  return Math.round(un * C.speciali.paga * moltiplicaLavori(o)) * o.n
+}
+// macchinario della strada dell'ordine (uno per nome, libero)
+const macchinaDi = (nome) => G.macchine.find((x) => x.nome === nome && !x.edificio && !x.su)
+function controllaSpeciale() {
+  const O = C.speciali
+  const ora = Date.now()
+  const prima = G.speciali.length
+  G.speciali = G.speciali.filter((o) => o.accettato || ora <= o.scade) // quelli non accettati scadono, quello accettato resta
+  if (G.speciali.length !== prima) { segnaSpeciale(); aggiornaBacheca() }
+  if (G.speciali.length >= O.massimo || livelloOra() < O.livello) return
+  if (!G.prossimoSpeciale) G.prossimoSpeciale = ora + O.ogni * 1000
+  if (ora < G.prossimoSpeciale) return
+  const modelli = Object.keys(C.ruote).filter((k) => sbloccato(C.ruote[k].livello))
+  // si sceglie a caso tra i prodotti la cui strada è tutta sbloccata dal livello (i lunghi solo se c'è tutta la strada)
+  const tipi = Object.entries(O.tipi).filter(([, t]) => t.strada.every((x) => sbloccato(C.macchine[x].livello)))
+  let sorte = Math.random() * tipi.reduce((a, [, t]) => a + t.peso, 0)
+  const [tipo, t] = tipi.find(([, x]) => (sorte -= x.peso) < 0) || tipi[0]
+  const [da, a] = t.quanti || O.quanti
+  const n = da + Math.floor(Math.random() * (a - da + 1))
+  const id = Math.max(0, ...G.speciali.map((o) => o.id)) + 1
+  G.speciali.push({ id, tipo, modello: t.ruota ? modelli[Math.floor(Math.random() * modelli.length)] : null, n, fatti: 0, stelle: O.stelle, scade: ora + O.durata * 1000, accettato: false, incasso: 0 })
+  G.prossimoSpeciale = ora + O.ogni * 1000
+  suona.bene()
+  avviso(TX.nuovoSpeciale)
+  segnaSpeciale()
+  aggiornaBacheca()
+  salva()
+}
+// accettato: il lavoro a mano parte da solo
+function accettaOrdine(id) {
+  const o = G.speciali.find((x) => x.id === id)
+  if (!o || o.accettato || G.inCorso) return
+  const manca = stradaOrdine(o).find((nome) => !macchinaDi(nome))
+  if (manca) return avviso(`${TX.serve}: ${TX.macchine[manca]}`) // l'ordine aspetta
+  o.accettato = true
+  G.inCorso = o.id
+  segnaSpeciale()
+  aggiornaBacheca()
+  salva()
+  FIN.chiudi()
+  continuaOrdine()
+}
+// entra nel lavoro a mano per il prossimo pezzo dell'ordine (parte dalla smontagomme)
+function continuaOrdine() {
+  const o = ordineInCorso()
+  if (!o || o.fatti >= o.n) return
+  const m = macchinaDi(stradaOrdine(o)[0])
+  if (!m || !puoiAMano(m)) { avviso(TX.specialeFermo); return }
+  FIN.chiudi()
+  entraAMano(m)
+}
+// un pezzo dell'ordine è pronto (con le stelle chieste): si conta e parte il successivo, o l'ordine è finito
+let voloOrdine = true // false: il pezzo si conta senza il volo sul foglio (ruote intermedie di una serie)
+function pezzoPerOrdine(o, pezzo, m) {
+  o.fatti++
+  o.incasso += Math.round(K.valore(pezzo) * C.speciali.paga * moltiplicaLavori(o) * bonusCamion())
+  contaVenduto(pezzo)
+  salva()
+  if (!voloOrdine) return aggiornaBacheca()
+  // la ruota finita vola ad arco sul foglio dell'ordine, il foglio pulsa e il contatore sale; poi parte la ruota dopo
+  const A = C.speciali.volo
+  const da = m && posTavolo(m, 'uscita') ? P3(posTavolo(m, 'uscita'), 0.8) : V(M.bacheca[0], M.bacheca[1] - 6, 1)
+  const a = bacheca3d.gruppo.position.clone().add(new T.Vector3(0, -0.3, 0.4))
+  pezzo.o.rotation.set(0, 0, 0)
+  pezzo.o.position.copy(da)
+  // aspetta che la schermata di caricamento sia sparita, poi la camera inquadra il tratto e la ruota vola
+  const prima = () => new Promise((ok) => { const t = setInterval(() => { if ($('#velo').classList.contains('via')) { clearInterval(t); setTimeout(ok, 550) } }, 100) })
+  prima().then(() => {
+    const mezzo = da.clone().lerp(a, 0.5)
+    const vicino = Math.max(8, da.distanceTo(a) + 5)
+    S.inquadra({ ...C.vista, guarda: [mezzo.x, mezzo.y, mezzo.z], largo: vicino, alto: vicino * 0.9 })
+    S.scena.add(pezzo.o)
+    return mov.vai(A.secondi, (q) => {
+      pezzo.o.position.lerpVectors(da, a, q)
+      pezzo.o.position.y += Math.sin(q * Math.PI) * A.arco
+      pezzo.o.scale.setScalar(2.4 - 1.2 * q)
+      pezzo.o.rotation.x = q * Math.PI * 2
+    })
+  }).then(() => {
+    S.scena.remove(pezzo.o)
+    suona.bene()
+    aggiornaBacheca()
+    bacheca3d.pulsa()
+    setTimeout(() => {
+      S.inquadra(C.vista)
+      if (o.fatti >= o.n) SC.ordineFinito(o)
+      else continuaOrdine()
+    }, A.pausa * 1000)
+  })
+}
+// il pagamento arriva una volta sola, alla fine (x2 con il video)
+function pagaOrdine(o, moltiplica) {
+  const v = o.incasso * moltiplica
+  G.speciali = G.speciali.filter((x) => x !== o)
+  G.inCorso = 0
+  G.prossimoSpeciale = Date.now() + C.speciali.ogni * 1000
+  G.soldi += v
+  G.venduto += o.n
+  guadagno(v)
+  conti(true)
+  suona.bene()
+  segnaSpeciale()
+  aggiornaBacheca()
+  avviso(TX.specialeFatto)
+  salva()
+}
+// ---------- griglia del pavimento: quadretti da 1 metro ----------
+const Q = C.griglia
+let GW = 0
+let GH = 0
+let X0 = 0
+let Y0 = 0
+let fisso = null // 0 libero, 1 muro o arredo, 2 spiazzo, 3 bancale
+let occ = null // 0 libero, -1 arredo, -2 spiazzo, -3 bancale, >0 macchinario (id), <= -10 nastro (-10 - id)
+let passa = null // dove possono camminare gli operai
+const centroCella = (i, j) => ({ x: X0 + (i + 0.5) * Q, y: Y0 + (j + 0.5) * Q })
+const cellaDi = (p) => [Math.floor((p.x - X0) / Q), Math.floor((p.y - Y0) / Q)]
+const dentro = (i, j) => i >= 0 && j >= 0 && i < GW && j < GH
+const chiave = (i, j) => j * GW + i
+const P3 = (p, h = 0) => V(p.x, p.y, h)
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+const VICINI = [[1, 0], [0, 1], [-1, 0], [0, -1]] // est, nord, ovest, sud
+function preparaGriglia() {
+  const M = Z.misure
+  const c = M.capannone
+  X0 = c.x0
+  Y0 = c.y0
+  const E = M.ext // il capannone può allargarsi di E metri a nord e a est (terreni comprati): la griglia è già grande abbastanza
+  GW = Math.round((c.x1 - c.x0 + E) / Q)
+  GH = Math.round((c.y1 - c.y0 + E) / Q)
+  fisso = new Int8Array(GW * GH)
+  const [bx, by] = M.bancale
+  const sp = M.spiazzo
+  const su = (p, r, m) => p.x > r[0] - m && p.x < r[2] + m && p.y > r[1] - m && p.y < r[3] + m
+  // la fascia davanti alla bacheca va con il muro nord
+  const fa = M.fascia
+  const dy = G.terreni.nord ? E : 0
+  const ostacoli = [...M.ostacoli, [fa[0], fa[1] + dy, fa[2], fa[3] + dy]]
+  for (let j = 0; j < GH; j++) {
+    for (let i = 0; i < GW; i++) {
+      const p = centroCella(i, j)
+      let f = 0
+      // fuori dal capannone (terreno non ancora comprato)
+      if (p.y > c.y1 && !G.terreni.nord) f = 1
+      if (p.x > c.x1 && !G.terreni.est) f = 1
+      for (const r of ostacoli) if (su(p, r, 0.1)) f = 1
+      if (su(p, sp, 0)) f = 2
+      if (su(p, [bx - 0.6, by - 0.4, bx + 0.6, by + 0.4], 0.1)) f = 3
+      fisso[chiave(i, j)] = f
+    }
+  }
+}
+function occupa() {
+  occ = new Int32Array(GW * GH)
+  passa = new Uint8Array(GW * GH)
+  for (let k = 0; k < occ.length; k++) occ[k] = -fisso[k]
+  for (const m of G.macchine) if (!m.su) for (const [i, j] of m.celle) occ[chiave(i, j)] = m.id
+  for (const n of nastri) for (const [i, j] of n.celle) occ[chiave(i, j)] = -10 - n.id
+  for (let k = 0; k < occ.length; k++) passa[k] = occ[k] === 0 || occ[k] === -2 ? 1 : 0
+  // davanti ai macchinari si cammina (ma non sui tavolini)
+  for (const m of G.macchine) {
+    if (m.su) continue
+    for (let col = 0; col < m.w; col++) {
+      if (col === m.tav.entrata || col === m.tav.entrata2 || col === m.tav.uscita) continue
+      if (m.nome === 'magazzino' && postiPile(m).includes(col)) continue
+      const [i, j] = cellaMacchina(m, col, 0)
+      if (dentro(i, j)) passa[chiave(i, j)] = 1
+    }
+  }
+}
+
+// ---------- macchinari: corpo, fila davanti (operaio e tavolini), girati di 90 gradi alla volta ----------
+// Sistema del macchinario: un rettangolo; colonne da 0 a w-1, righe da 0 (davanti: operaio e tavolini) a d.
+const ruota = (a, b, r) => (r === 0 ? [a, b] : r === 1 ? [-b, a] : r === 2 ? [-a, -b] : [b, -a])
+function cellaMacchina(m, col, row) { const [a, b] = ruota(col + 1, row, m.giro); return [m.ancora[0] + a, m.ancora[1] + b] }
+function puntoMacchina(m, col, row) { const [a, b] = ruota(col + 1, row, m.giro); return { x: X0 + (m.ancora[0] + a + 0.5) * Q, y: Y0 + (m.ancora[1] + b + 0.5) * Q } }
+function calcolaCelle(m) {
+  const celle = []
+  for (let col = 0; col < m.w; col++) celle.push(cellaMacchina(m, col, 0))
+  for (let row = 1; row <= m.d; row++) for (let col = 0; col < m.w; col++) celle.push(cellaMacchina(m, col, row))
+  m.celle = celle
+  m.lavoratore = puntoMacchina(m, m.c, 0)
+}
+const posTavolo = (m, chi) => (m.tav[chi] == null ? null : puntoMacchina(m, m.tav[chi], 0))
+// zona di rispetto: quadretti a meno di C.margine da un altro macchinario posato
+function zonaAltri(m) {
+  const z = new Uint8Array(GW * GH)
+  const r = C.margine
+  for (const o of G.macchine) {
+    if (o === m || o.su) continue
+    for (const [i, j] of o.celle) {
+      for (let a = i - r; a <= i + r; a++) for (let b = j - r; b <= j + r; b++) if (dentro(a, b)) z[chiave(a, b)] = 1
+    }
+  }
+  return z
+}
+const valida = (m) => {
+  const z = zonaAltri(m)
+  return m.celle.every(([i, j]) => dentro(i, j) && occ[chiave(i, j)] === 0 && !z[chiave(i, j)])
+}
+let ultimoId = 0
+// edifici che si spostano come i macchinari: capanno del magazzino (cresce) e ufficio (si abbellisce). Stanno in G.macchine con edificio: true
+const ED = { magazzino: null, ufficio: null }
+const modelloEdificio = (nome, livello) => {
+  const E = C.edifici[nome]
+  return nome === 'magazzino' ? E.misure[E.livelli[Math.min(livello, E.livelli.length) - 1].misura].modello : E.rifiniture[Math.min(livello, E.rifiniture.length) - 1].modello
+}
+const misuraEdificio = (nome, livello) => {
+  const E = C.edifici[nome]
+  return nome === 'magazzino' ? E.misure[E.livelli[Math.min(livello, E.livelli.length) - 1].misura] : E.misure[0]
+}
+function nuovaMacchina(nome, salvata) {
+  const ed = C.edifici[nome]
+  const k = ed ? { scala: 1, prezzo: 0 } : C.macchine[nome]
+  const livello0 = salvata?.livello || 1
+  const corpo = Z.pezzi[ed ? modelloEdificio(nome, livello0) : nome].clone()
+  corpo.scale.setScalar(k.scala)
+  const perno = new T.Group().add(corpo)
+  const g = new T.Group().add(perno)
+  S.scena.add(g)
+  g.updateMatrixWorld(true)
+  const box = new T.Box3().setFromObject(corpo)
+  const misura = box.getSize(new T.Vector3())
+  const cen = box.getCenter(new T.Vector3())
+  if (!ed) { corpo.position.x -= cen.x; corpo.position.z -= cen.z }
+  const ram = nome === 'pressa' ? Z.pezzi['pressa-ram']?.clone() : null // stelo e pressore: scendono mentre lavora
+  if (ram) corpo.add(ram)
+  const mis = ed ? misuraEdificio(nome, livello0) : null
+  // rettangolo: almeno tavolino, operaio, tavolino; con più tipi di pezzi in entrata c'è posto anche per un secondo tavolino d'entrata
+  const w = ed ? mis.w : Math.max((C.macchine[nome].entra || []).length > 1 ? 4 : 3, Math.ceil(misura.x / Q - 0.25))
+  const d = ed ? mis.d : Math.max(1, Math.ceil(misura.z / Q - 0.25))
+  const c = Math.floor((w - 1) / 2)
+  const m = {
+    id: salvata ? salvata.id : ++ultimoId, nome, g, perno, corpo, misura, w, d, c, giro: 0, angolo: 0, ancora: [0, 0], alto: 0.4, livello: 1, fatti: 0,
+    ram, operaio: null, entrata: [], uscita: [], arrivano: 0, arrivano2: 0, nastro: null, nastriIn: [], nastriMatIn: [], su: true,
+    tav: ed ? { entrata: null, uscita: null, entrata2: null } : { entrata: K.conEntrata(nome) ? c - 1 : null, uscita: c + 1, entrata2: null }, mat: {}, fisso: { entrata: false, uscita: false, entrata2: false }, tavoli: {},
+    edificio: !!ed
+  }
+  if (ed) ED[nome] = m
+  for (const chi of ['entrata', 'uscita']) {
+    if (m.tav[chi] == null) continue
+    m.tavoli[chi] = Z.pezzi.piano.clone()
+    S.scena.add(m.tavoli[chi])
+  }
+  m.tocco = aggiungiTocco(perno, misura.x, misura.y, misura.z, { tipo: 'macchina', m })
+  G.macchine.push(m)
+  if (salvata) { // dal salvataggio: già posato dove era
+    ultimoId = Math.max(ultimoId, salvata.id)
+    Object.assign(m, { ancora: salvata.ancora, giro: salvata.giro, angolo: salvata.angolo, livello: salvata.livello, fatti: salvata.fatti, tav: salvata.tav, mat: salvata.mat || {}, modello: salvata.modello, su: false })
+    if (m.tav.entrata2 != null && !m.tavoli.entrata2) creaTavolo(m, 'entrata2')
+    calcolaCelle(m)
+    aggiornaMacchina(m, true)
+    occupa()
+    return m
+  }
+  occupa()
+  // compare sollevato nel primo spazio libero vicino al centro della vista
+  const v = S.meta.guarda
+  vicinoA(m, { x: v.x, y: -v.z })
+  G.su = { m, nuovo: true, prezzo: k.prezzo }
+  aggiornaMacchina(m, true)
+  aggiornaSegni()
+  avviso(TX.sposta)
+}
+function creaTavolo(m, chi) {
+  m.tavoli[chi] = Z.pezzi.piano.clone()
+  S.scena.add(m.tavoli[chi])
+}
+function cambiaModello(m) {
+  const [rx, ry] = centroImpronta(m)
+  const centro = { x: X0 + (m.ancora[0] + rx + 0.5) * Q, y: Y0 + (m.ancora[1] + ry + 0.5) * Q }
+  m.perno.remove(m.corpo)
+  m.corpo = Z.pezzi[modelloEdificio(m.nome, m.livello)].clone()
+  m.perno.add(m.corpo)
+  const mis = misuraEdificio(m.nome, m.livello)
+  if (mis.w !== m.w || mis.d !== m.d) {
+    m.w = mis.w
+    m.d = mis.d
+    m.c = Math.floor((m.w - 1) / 2)
+    m.perno.remove(m.tocco)
+    tocchi.splice(tocchi.indexOf(m.tocco), 1)
+    m.tocco = aggiungiTocco(m.perno, m.w, 2.6, m.d, { tipo: 'macchina', m })
+    m.su = true
+    occupa()
+    vicinoA(m, centro)
+    m.su = false
+    occupa()
+    aggiornaMacchina(m, true)
+  }
+  rifaiMagazzino()
+}
+function centroImpronta(m) { return ruota((m.w + 1) / 2, m.d / 2, m.giro) }
+function mettiCentro(m, fi, fj) {
+  const [rx, ry] = centroImpronta(m)
+  m.ancora = [Math.round(fi - rx), Math.round(fj - ry)]
+  calcolaCelle(m)
+  // resta dentro il capannone: se un pezzo esce, si sposta tutto indietro
+  const is = m.celle.map((c) => c[0]), js = m.celle.map((c) => c[1])
+  const di = Math.max(0, -Math.min(...is)) - Math.max(0, Math.max(...is) - (GW - 1))
+  const dj = Math.max(0, -Math.min(...js)) - Math.max(0, Math.max(...js) - (GH - 1))
+  if (di || dj) { m.ancora = [m.ancora[0] + di, m.ancora[1] + dj]; calcolaCelle(m) }
+}
+function vicinoA(m, p) {
+  const fi = (p.x - X0) / Q - 0.5
+  const fj = (p.y - Y0) / Q - 0.5
+  for (let r = 0; r < 30; r++) {
+    for (let di = -r; di <= r; di++) {
+      for (let dj = -r; dj <= r; dj++) {
+        if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue
+        mettiCentro(m, fi + di, fj + dj)
+        if (valida(m)) return
+      }
+    }
+  }
+  mettiCentro(m, fi, fj)
+}
+function aggiornaMacchina(m, subito) {
+  const c = puntoMacchina(m, (m.w - 1) / 2, 1 + (m.d - 1) / 2)
+  m.g.position.copy(P3(c))
+  if (subito) { m.perno.rotation.y = m.angolo; m.perno.position.y = m.su ? m.alto : 0 }
+  if (m.segnale) aggiornaSegnale(m)
+  if (m.nome === 'magazzino' && pileMat) rifaiMagazzino()
+  for (const chi of ['entrata', 'entrata2', 'uscita']) {
+    const t = m.tavoli[chi]
+    if (!t) continue
+    const p = posTavolo(m, chi)
+    t.position.copy(P3(p))
+    t.rotation.y = m.angolo
+    if (chi === 'uscita') m.uscita.forEach((x, i) => { if (x.o.parent === S.scena) x.o.position.copy(PILA_TAVOLO(p, i)) })
+  }
+  rifaiPila(m, 'entrata')
+}
+// sposta: alza il macchinario; i nastri attaccati si staccano e i pezzi tornano nella scorta
+function solleva(m) {
+  for (const n of [m.nastro, ...m.nastriIn, ...m.nastriMatIn, ...(m.nastriMat || [])]) if (n) togliNastro(n, true)
+  if (m.operaio) fermaOperaio(m.operaio)
+  m.su = true
+  if (m.nome === 'magazzino') rifaiMagazzino()
+  G.su = { m, nuovo: false, prima: { ancora: [...m.ancora], giro: m.giro, angolo: m.angolo, tav: { ...m.tav } } }
+  occupa()
+  mov.vai(0.2, (q) => { m.perno.position.y = m.alto * q })
+  avviso(TX.sposta)
+}
+// il macchinario non entra nei posti vietati: va verso il dito e si ferma sull'ultimo posto dove può stare (poi scivola lungo il bordo)
+function trascina(m, p) {
+  const fi = (p.x - X0) / Q - 0.5
+  const fj = (p.y - Y0) / Q - 0.5
+  const prima = [...m.ancora]
+  mettiCentro(m, fi, fj)
+  const t = [...m.ancora]
+  const sta = (a) => { m.ancora = [...a]; calcolaCelle(m); return valida(m) }
+  const marcia = (da, a) => { // passo passo da `da` verso `a`: l'ultimo posto buono
+    const n = Math.max(Math.abs(a[0] - da[0]), Math.abs(a[1] - da[1]))
+    let ok = da
+    for (let k = 1; k <= n; k++) {
+      const q = [da[0] + Math.round(((a[0] - da[0]) * k) / n), da[1] + Math.round(((a[1] - da[1]) * k) / n)]
+      if (!sta(q)) break
+      ok = q
+    }
+    return ok
+  }
+  let meta = t
+  if (!sta(prima)) meta = t // già in un posto vietato (dopo una rotazione): segue il dito, finché non trova un posto buono
+  else if (!sta(t)) {
+    const r = marcia(prima, t)
+    const a = marcia(marcia(r, [t[0], r[1]]), t)
+    const b = marcia(marcia(r, [r[0], t[1]]), t)
+    const lont = (x) => Math.hypot(x[0] - t[0], x[1] - t[1])
+    meta = [r, a, b].reduce((x, y) => (lont(y) < lont(x) ? y : x))
+    if (!sta(meta)) meta = prima
+  }
+  sta(meta)
+  if (m.ancora.join() !== prima.join()) { aggiornaMacchina(m); suona.tac() }
+}
+function gira(m) {
+  const [rx, ry] = centroImpronta(m)
+  const fi = m.ancora[0] + rx
+  const fj = m.ancora[1] + ry
+  m.giro = (m.giro + 1) % 4
+  m.angolo += Math.PI / 2
+  mettiCentro(m, fi, fj)
+  aggiornaMacchina(m)
+  suona.metallo()
+}
+function posaMacchina() {
+  const m = G.su.m
+  if (!valida(m)) { avviso(TX.nonCentra); return }
+  const spostato = !G.su.nuovo
+  scendi(m)
+  if (spostato) tut?.segna('sposta')
+}
+// Annulla: il macchinario nuovo torna in negozio (soldi resi), quello spostato torna dov'era
+function annullaMacchina() {
+  const su_ = G.su
+  const m = su_.m
+  if (su_.nuovo) {
+    G.su = null
+    S.scena.remove(m.g)
+    for (const t of Object.values(m.tavoli)) S.scena.remove(t)
+    for (let k = tocchi.length - 1; k >= 0; k--) if (tocchi[k].userData.m === m) tocchi.splice(k, 1)
+    G.macchine.splice(G.macchine.indexOf(m), 1)
+    G.soldi += su_.prezzo
+    conti()
+    occupa()
+    aggiornaSegni()
+    return
+  }
+  const p = su_.prima
+  m.ancora = p.ancora
+  m.giro = p.giro
+  m.angolo = p.angolo
+  m.tav = p.tav
+  calcolaCelle(m)
+  aggiornaMacchina(m)
+  scendi(m)
+}
+function scendi(m) {
+  m.su = false
+  G.su = null
+  occupa()
+  if (m.nome === 'magazzino') rifaiMagazzino()
+  mov.vai(0.4, (q) => { m.perno.position.y = m.alto * (1 - q) }, cade).then(() => suona.metallo())
+  if (m.operaio) m.operaio.compiti = [{ stato: 'va', punti: cammino(piano2d(m.operaio.g.position), m.lavoratore) || [P3(m.lavoratore)] }]
+  salva()
+}
+const piano2d = (v) => ({ x: v.x, y: -v.z })
+
+// ---------- catena: chi viene dopo, quanto vale il pezzo ----------
+// il macchinario dopo per questo pezzo (fra quelli con l'operaio); se non c'è, il pezzo va allo spiazzo e si vende
+function dopo(m, stadio) {
+  const c = K.prossimo(m, stadio, G.macchine.filter((x) => x.operaio && !x.su))
+  return c.find(haPosto) || c[0] || null
+}
+// aspetto del pezzo: cerchio (grezzo, saldato, verniciato, in lega), ruota con la gomma, scatola, gomma da sola
+const TINTE = { grezzo: 0x6f6a64, colato: 0x8d8a84, lega: 0xe4e7ea, verniciato: 0x2e3238 }
+function modelloPezzo(p) {
+  const nome = p.stadio === 'imballata' ? 'scatola-pila' : p.stadio === 'gomma' ? 'gomma-pila' : ['montata', 'equilibrata'].includes(p.stadio) ? 'ruota-pila' : 'cerchio-pila'
+  const o = Z.pezzi[nome].clone()
+  const tinta = p.stadio === 'verniciato' || p.verniciato ? TINTE.verniciato : p.tipo === 'lega' && p.stadio !== 'colato' ? TINTE.lega : TINTE[p.stadio]
+  if (tinta != null) o.traverse((x) => { if (x.isMesh && /cerchio/.test(x.material.name)) { x.material = x.material.clone(); x.material.color.setHex(tinta) } })
+  const largo = K.eRuota(p) ? C.ruote[p.modello]?.scala ?? 1 : 1
+  o.scale.set(largo, 1, largo)
+  o.position.set(0, -100, 0) // nasce fuori vista: chi lo crea lo mette al suo posto
+  S.scena.add(o)
+  return o
+}
+function iconaRuota(k) {
+  const r = C.ruote[k] || C.ruote.citta
+  const g = 11 * r.spalla // spessore della gomma
+  const c = 11 - g // raggio del cerchio
+  const lega = r.cerchio === 'lega'
+  const tass = Array.from({ length: r.tasselli }, (_, i) => { const a = (i / r.tasselli) * Math.PI * 2; return `<rect x="-1.4" y="-11.6" width="2.8" height="2.4" rx=".8" fill="#2b2b2e" transform="translate(12 12) rotate(${(a * 180) / Math.PI})"/>` }).join('')
+  const raggi = Array.from({ length: lega ? 5 : 0 }, (_, i) => `<rect x="-.9" y="${-c + 1.2}" width="1.8" height="${c - 2.6}" rx=".9" fill="#9aa1a8" transform="translate(12 12) rotate(${i * 72})"/>`).join('')
+  return `<svg class="ico" viewBox="0 0 24 24"><defs><radialGradient id="g-${k}" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#54545a"/><stop offset="1" stop-color="#1f1f22"/></radialGradient>
+    <radialGradient id="c-${k}" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="${lega ? '#f4f6f8' : '#c9cdd2'}"/><stop offset="1" stop-color="${lega ? '#aab1b8' : '#7b8087'}"/></radialGradient></defs>
+    ${tass}<circle cx="12" cy="12" r="11" fill="url(#g-${k})"/><circle cx="12" cy="12" r="${c}" fill="url(#c-${k})"/>${raggi}<circle cx="12" cy="12" r="${Math.max(1.2, c * 0.28)}" fill="#6b7178"/></svg>`
+}
+// icona di un ordine speciale secondo il prodotto che chiede
+function iconaOrdine(o) {
+  const t = o.tipo || 'ruota'
+  if (t === 'ruota') return iconaRuota(o.modello)
+  const sfumato = (id, c1, c2) => `<defs><radialGradient id="${id}" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></radialGradient></defs>`
+  const goccia = '<circle cx="19" cy="19" r="4.5" fill="#e07a24"/><path d="M19 15.500c1.500 2 2.300 3 2.300 4a2.300 2.300 0 0 1-4.600 0c0-1 .8-2 2.300-4z" fill="#fff0d8"/>'
+  const buchi = Array.from({ length: 5 }, (_, i) => `<circle cx="12" cy="${12 - 6.500}" r="1.600" fill="#5d6268" transform="rotate(${i * 72} 12 12)"/>`).join('')
+  const raggi = Array.from({ length: 5 }, (_, i) => `<rect x="-.9" y="-9.500" width="1.800" height="6.500" rx=".9" fill="#8f979e" transform="translate(12 12) rotate(${i * 72})"/>`).join('')
+  const disco = (id, c1, c2, dentro) => `<svg class="ico" viewBox="0 0 24 24">${sfumato(id, c1, c2)}<circle cx="12" cy="12" r="11" fill="url(#${id})"/>${dentro}<circle cx="12" cy="12" r="2.800" fill="#6b7178"/></svg>`
+  if (t === 'cerchio') return disco('o-cerchio', '#c9cdd2', '#7b8087', buchi)
+  if (t === 'verniciato') return disco('o-verniciato', '#f2b070', '#c8702a', buchi)
+  if (t === 'lega') return disco('o-lega', '#f4f6f8', '#aab1b8', raggi)
+  if (t === 'gomma') return `<svg class="ico" viewBox="0 0 24 24">${sfumato('o-gomma', '#54545a', '#1f1f22')}<circle cx="12" cy="12" r="11" fill="url(#o-gomma)"/><circle cx="12" cy="12" r="5.500" fill="#2b2b2e"/></svg>`
+  if (t === 'ruotaVerniciata') return iconaRuota(o.modello).replace('</svg>', `${goccia}</svg>`)
+  const scatola = `<rect x="2" y="5" width="20" height="16" rx="2.500" fill="#cfa66a"/><rect x="2" y="5" width="20" height="5" rx="2.500" fill="#b8905a"/><rect x="10" y="5" width="4" height="9" fill="#e8c880"/><circle cx="12" cy="16" r="3.400" fill="#3a3a40"/><circle cx="12" cy="16" r="1.800" fill="#c4c8cc"/>`
+  return `<svg class="ico" viewBox="0 0 24 24">${scatola}${t === 'completa' ? goccia : ''}</svg>`
+}
+// pile: sui tavolini d'attesa, sul bancale dello spiazzo alla fine
+const SPIAZZO = 'spiazzo'
+// pile da 4 ruote: prima due sul bancale, poi altre sul pavimento dello spiazzo (file davanti e dietro)
+const PILE_X = [-0.3, 0.3, -1.0, 1.0, -1.7, 1.7]
+const PILE_Y = [0, 0.6, -0.6]
+const PILA_BANCALE = (i) => {
+  const p = Math.floor(i / 4)
+  const k = p % PILE_X.length
+  return V(Z.misure.bancale[0] + PILE_X[k], Z.misure.bancale[1] + PILE_Y[Math.floor(p / PILE_X.length) % PILE_Y.length], (k < 2 && p < 2 ? 0.122 : 0.012) + (i % 4) * 0.196)
+}
+const PILA_TAVOLO = (p, i) => P3(p, 0.77 + i * 0.2)
+const haPosto = (d, via = 0) => d === SPIAZZO ? G.pila.length + G.arrivano < capSpiazzo() : d.entrata.filter((x) => (x.via || 0) === via).length + (via ? d.arrivano2 : d.arrivano) < C.attesa
+function prenota(d, via = 0) { if (d === SPIAZZO) G.arrivano++; else if (via) d.arrivano2++; else d.arrivano++ }
+function disdici(d, via = 0) { if (d === SPIAZZO) G.arrivano--; else if (via) d.arrivano2--; else d.arrivano-- }
+function consegna(pezzo, d, via = 0) {
+  const da = pezzo.o.getWorldPosition(new T.Vector3())
+  if (d === SPIAZZO && pezzo.stadio === 'gomma') {
+    disdici(d)
+    S.scena.add(pezzo.o)
+    const a = P3(portaMagazzino(), 0.6)
+    return mov.vai(0.3, (q) => { pezzo.o.position.lerpVectors(da, a, q); pezzo.o.position.y += Math.sin(q * Math.PI) * 0.2 }).then(() => {
+      S.scena.remove(pezzo.o)
+      G.mat.gomma = (G.mat.gomma || 0) + 1
+      rifaiMagazzino()
+      suona.gomma()
+    })
+  }
+  const lista = d === SPIAZZO ? G.pila : d.entrata
+  if (via && d.tav?.entrata2 == null) via = 0
+  const quanti = d === SPIAZZO ? lista.length : lista.filter((x) => (x.via || 0) === via).length
+  const a = d === SPIAZZO ? PILA_BANCALE(quanti) : PILA_TAVOLO(posTavolo(d, via ? 'entrata2' : 'entrata'), quanti)
+  disdici(d, via)
+  if (d === SPIAZZO) ultimoPezzo = Date.now()
+  else pezzo.via = via
+  lista.push(pezzo)
+  S.scena.add(pezzo.o)
+  pezzo.o.rotation.set(0, 0, 0)
+  pezzo.o.position.copy(da)
+  return mov.vai(0.3, (q) => { pezzo.o.position.lerpVectors(da, a, q); pezzo.o.position.y += Math.sin(q * Math.PI) * 0.2 }).then(() => suona.gomma())
+}
+
+// ---------- strade a piedi: quadretti liberi, anche in diagonale senza tagliare gli spigoli ----------
+function dritta(punti) { // toglie i punti in mezzo a un tratto dritto
+  const r = [punti[0]]
+  for (let i = 1; i < punti.length; i++) {
+    const p = punti[i]
+    if (dist(p, r[r.length - 1]) < 0.01) continue
+    if (r.length >= 2) {
+      const a = r[r.length - 2]
+      const b = r[r.length - 1]
+      if (Math.abs((b.x - a.x) * (p.y - b.y) - (b.y - a.y) * (p.x - b.x)) < 1e-4) r.pop()
+    }
+    r.push(p)
+  }
+  return r
+}
+function cammino(a, b) { // punti del mondo → punti da percorrere; null se non c'è strada
+  const [ai, aj] = cellaDi(a)
+  const [bi, bj] = cellaDi(b)
+  const ok = (i, j) => dentro(i, j) && (passa[chiave(i, j)] === 1 || (i === ai && j === aj) || (i === bi && j === bj))
+  if (!dentro(ai, aj) || !dentro(bi, bj)) return null
+  const costo = new Float64Array(GW * GH).fill(Infinity)
+  const da = new Int32Array(GW * GH).fill(-1)
+  const aperti = [chiave(ai, aj)]
+  costo[chiave(ai, aj)] = 0
+  const h = (k) => { const dx = Math.abs((k % GW) - bi); const dy = Math.abs(((k / GW) | 0) - bj); return Math.max(dx, dy) + 0.414 * Math.min(dx, dy) }
+  const fine = chiave(bi, bj)
+  while (aperti.length) {
+    let im = 0
+    for (let k = 1; k < aperti.length; k++) if (costo[aperti[k]] + h(aperti[k]) < costo[aperti[im]] + h(aperti[im])) im = k
+    const n = aperti[im]
+    aperti[im] = aperti[aperti.length - 1]
+    aperti.pop()
+    if (n === fine) {
+      const celle = []
+      for (let k = n; k >= 0; k = da[k]) celle.push(centroCella(k % GW, (k / GW) | 0))
+      return dritta([a, ...celle.reverse().slice(1, -1), b]).slice(1).map((p) => P3(p))
+    }
+    const i = n % GW
+    const j = (n / GW) | 0
+    for (let di = -1; di <= 1; di++) {
+      for (let dj = -1; dj <= 1; dj++) {
+        if (!di && !dj) continue
+        const ni = i + di
+        const nj = j + dj
+        if (!ok(ni, nj)) continue
+        if (di && dj && (!ok(i + di, j) || !ok(i, j + dj))) continue
+        const g = costo[n] + (di && dj ? 1.414 : 1)
+        const k = chiave(ni, nj)
+        if (g < costo[k]) { if (costo[k] === Infinity) aperti.push(k); costo[k] = g; da[k] = n }
+      }
+    }
+  }
+  return null
+}
+// dove sta in piedi un operaio per usare un tavolino: accanto, nella fila davanti, dal lato del suo posto di lavoro
+function inPiediPer(m, chi) {
+  const col = m.tav[chi]
+  if (Math.abs(col - m.c) <= 1) return m.lavoratore
+  const s = Math.sign(m.c - col)
+  for (let k = col + s; k !== m.c; k += s) if (k !== m.tav.entrata && k !== m.tav.entrata2 && k !== m.tav.uscita) return puntoMacchina(m, k, 0)
+  return m.lavoratore
+}
+// pile rifatte dopo che un pezzo è stato tolto da sotto (il primo arrivato esce per primo)
+function rifaiPila(m, chi = 'uscita') {
+  if (chi === 'entrata' || chi === 'entrata2') {
+    for (const v of [0, 1]) {
+      const p = posTavolo(m, v ? 'entrata2' : 'entrata') || posTavolo(m, 'entrata')
+      if (p) m.entrata.filter((x) => (x.via || 0) === v).forEach((x, i) => { if (x.o.parent === S.scena) x.o.position.copy(PILA_TAVOLO(p, i)) })
+    }
+    return
+  }
+  const p = posTavolo(m, chi)
+  if (p) m[chi].forEach((x, i) => { if (x.o.parent === S.scena) x.o.position.copy(PILA_TAVOLO(p, i)) })
+}
+// ---------- magazzino dei materiali sullo spiazzo: pile per tipo, il camion li porta ----------
+const MODELLO_MAT = { cerchio: 'cerchio-pila', gomma: 'gomma-pila', lamiera: 'lamiera-pila', vernice: 'vernice-pila', lingotto: 'lingotto-pila', mescola: 'mescola-pila' }
+const ALTO_MAT = { cerchio: 0.19, gomma: 0.195, lamiera: 0.016, vernice: 0.2, lingotto: 0.08, mescola: 0.1 }
+function modelloMateriale(k) {
+  const o = Z.pezzi[MODELLO_MAT[k]].clone()
+  o.position.set(0, -100, 0) // nasce fuori vista
+  S.scena.add(o)
+  return o
+}
+let pileMat = null
+// colonne della fila davanti al capanno dove stanno le pile (la porta resta libera)
+const postiPile = (m) => Array.from({ length: m.w }, (_, c) => c).filter((c) => c !== m.c && !(m.w % 2 === 0 && c === m.c + 1))
+const livelloMag = () => { const L = C.edifici.magazzino.livelli; return L[Math.min(ED.magazzino.livello, L.length) - 1] }
+const tipiMag = () => { const L = C.edifici.magazzino.livelli; return L.slice(0, Math.min(ED.magazzino.livello, L.length)).flatMap((l) => l.tipi) }
+function rifaiMagazzino() {
+  for (const o of pileMat || []) S.scena.remove(o)
+  pileMat = []
+  const m = ED.magazzino
+  if (!m || m.su) return
+  const posti = postiPile(m)
+  const tipi = tipiMag().filter((k) => G.mat[k] > 0)
+  tipi.forEach((k, i) => {
+    const col = posti[Math.floor(i / 2)]
+    if (col == null) return
+    const c = puntoMacchina(m, col, 0)
+    const [dx, dy] = ruota(i % 2 ? 0.25 : -0.25, 0, m.giro)
+    const quanti = Math.min(6, Math.ceil((6 * G.mat[k]) / livelloMag().scorta))
+    for (let n = 0; n < quanti; n++) {
+      const o = modelloMateriale(k)
+      o.position.copy(V(c.x + dx, c.y + dy, n * ALTO_MAT[k]))
+      pileMat.push(o)
+    }
+  })
+}
+const vicinoAlMagazzino = () => ED.magazzino.lavoratore
+const portaMagazzino = () => puntoMacchina(ED.magazzino, ED.magazzino.c, 1)
+// segnale a terra davanti al macchinario fermo (motivo nella sua scheda e in un avviso)
+function aggiornaSegnale(m) {
+  if (!m.segnale) {
+    const g = new T.Mesh(new T.CircleGeometry(0.42, 32), new T.MeshBasicMaterial({ color: 0xe7a094, toneMapped: false }))
+    g.rotation.x = -Math.PI / 2
+    S.scena.add(g)
+    m.segnale = g
+  }
+  m.segnale.visible = !!m.motivo && !m.su
+  m.segnale.position.copy(P3(m.lavoratore, 0.02))
+}
+function vicinoAlBancale() {
+  const [bx, by] = Z.misure.bancale
+  let meglio = null
+  for (let j = 0; j < GH; j++) {
+    for (let i = 0; i < GW; i++) {
+      if (!passa[chiave(i, j)]) continue
+      const p = centroCella(i, j)
+      const d = Math.hypot(p.x - (bx - 0.9), p.y - by)
+      if (!meglio || d < meglio.d) meglio = { d, p }
+    }
+  }
+  return meglio.p
+}
+
+// ---------- nastri a rulli: un pezzo per quadretto, disegnati col dito, dritti o con curve a 90 gradi ----------
+const nastri = [] // { id, da, a, celle, punti, lungo, pezzi: [{ p, s }], pezzi3d, tocchi }
+let ultimoNastro = 0
+// a quale colonna della fila davanti si attacca un nastro che passa dal quadretto (i, j)
+const TAVOLI = ['entrata', 'entrata2', 'uscita']
+// quale delle due entrate di pezzi è libera (0 = primo tavolino, 1 = secondo)
+const viaLibera = (m) => [0, 1].find((v) => !m.nastriIn.some((b) => b.via === v)) ?? -1
+function attacco(m, i, j, chi) {
+  if (chi === 'entrata' && m.tav.entrata == null) return null
+  if (m.celle.some(([a, b]) => a === i && b === j)) return null
+  let chiave_ = chi
+  if (chi === 'entrata') {
+    const v = viaLibera(m)
+    if (v < 0 || (v === 1 && m.w < 4)) return null
+    chiave_ = v ? 'entrata2' : 'entrata'
+  }
+  let meglio = null
+  for (let col = 0; col < m.w; col++) {
+    if (col === m.c) continue
+    if (TAVOLI.some((x) => x !== chiave_ && m.fisso[x] && m.tav[x] === col)) continue
+    const [a, b] = cellaMacchina(m, col, 0)
+    if (Math.abs(a - i) + Math.abs(b - j) === 1 && (meglio == null || Math.abs(col - m.c) < Math.abs(meglio - m.c))) meglio = col
+  }
+  return meglio
+}
+// rullo dei materiali: si attacca a qualunque colonna della fila davanti, tranne la porta/operaio e i tavolini con un nastro
+function attaccoLibero(m, i, j) {
+  if (m.celle.some(([a, b]) => a === i && b === j)) return null
+  let meglio = null
+  for (let col = 0; col < m.w; col++) {
+    if (col === m.c) continue
+    if (TAVOLI.some((x) => m.fisso[x] && m.tav[x] === col)) continue
+    const [a, b] = cellaMacchina(m, col, 0)
+    if (Math.abs(a - i) + Math.abs(b - j) === 1 && (meglio == null || Math.abs(col - m.c) < Math.abs(meglio - m.c))) meglio = col
+  }
+  return meglio
+}
+const usaMateriali = (m) => !!(C.macchine[m.nome].usa || C.macchine[m.nome].oppure)
+// da dove si parte col dito: tavolino d'uscita del macchinario, o fila davanti al magazzino (rullo dei materiali)
+const attaccoDa = (m, i, j) => (m.edificio ? attaccoLibero(m, i, j) : attacco(m, i, j, 'uscita'))
+function arrivoMat(i, j) {
+  for (const d of lavorano()) {
+    if (d.su || d.nastriMatIn.length >= C.nastro.entrateMat || !usaMateriali(d)) continue
+    const col = attaccoLibero(d, i, j)
+    if (col != null) return { d, col }
+  }
+  return null
+}
+// il tavolino va dove si attacca il nastro; se c'era l'altro, l'altro si sposta vicino all'operaio
+function mettiTavolo(m, chi, col) {
+  for (const altro of TAVOLI) {
+    if (altro === chi || m.tav[altro] !== col) continue
+    const libere = []
+    for (let k = 0; k < m.w; k++) if (k !== m.c && k !== col && !TAVOLI.some((x) => m.tav[x] === k)) libere.push(k)
+    libere.sort((a, b) => Math.abs(a - m.c) - Math.abs(b - m.c))
+    m.tav[altro] = libere[0]
+  }
+  m.tav[chi] = col
+  if (m.tav[chi] != null && !m.tavoli[chi]) creaTavolo(m, chi)
+  aggiornaMacchina(m)
+}
+function vicinoSpiazzo(i, j) {
+  for (const [di, dj] of VICINI) { const a = i + di; const b = j + dj; if (dentro(a, b) && fisso[chiave(a, b)] >= 2) return [a, b] }
+  return null
+}
+// dove può finire il nastro che parte da m
+function arrivo(m, i, j) {
+  if (m.edificio) return arrivoMat(i, j)
+  for (const d of G.macchine) {
+    if (d === m || d.su || d.edificio || d.nastriIn.length >= C.nastro.entrate || !K.accetta(d.nome, C.macchine[m.nome].esce)) continue
+    const col = attacco(d, i, j, 'entrata')
+    if (col != null) return { d, col }
+  }
+  // un rullo di pezzi può unirsi a un altro rullo di pezzi che porta a un macchinario che li accetta
+  for (const b of nastri) {
+    if (b.mat || b.da === m || (b.a !== SPIAZZO && (b.a.su || !K.accetta(b.a.nome, C.macchine[m.nome].esce)))) continue
+    let ciclo = false
+    for (let x = b; x && !ciclo; x = x.fondeIn) ciclo = x.da === m
+    const kf = b.celle.findIndex((c) => vicinoA4([i, j], c))
+    if (!ciclo && kf >= 0) return { d: b.a, fonde: b, kf }
+  }
+  const s = vicinoSpiazzo(i, j)
+  return s ? { d: SPIAZZO, cella: s } : null
+}
+const lato = (a, b) => VICINI.findIndex(([di, dj]) => b[0] - a[0] === di && b[1] - a[1] === dj)
+// pezzi 3D di una fila di quadretti: dritti o in curva secondo da dove arriva e dove va
+function pezziNastro(celle, prima, dopo_) {
+  const out = []
+  celle.forEach((c, k) => {
+    const p = k === 0 ? prima : celle[k - 1]
+    const n = k === celle.length - 1 ? dopo_ : celle[k + 1]
+    const dp = p ? lato(c, p) : -1
+    const dn = n ? lato(c, n) : (dp + 2) % 4
+    const da_ = dp < 0 ? (dn + 2) % 4 : dp
+    let o
+    if ((da_ + 2) % 4 === dn) {
+      o = Z.pezzi.rulli.clone()
+      o.userData.tipo = 'rulli'
+      o.rotation.y = (da_ % 2) * Math.PI / 2
+    } else {
+      o = Z.pezzi['rulli-curva'].clone()
+      // la curva di Blender unisce ovest (2) e nord (1): si gira finché combacia
+      for (let r = 0; r < 4; r++) {
+        const s = [(2 + r) % 4, (1 + r) % 4]
+        if (s.includes(da_) && s.includes(dn)) { o.rotation.y = (r * Math.PI) / 2; break }
+      }
+    }
+    o.position.copy(P3(centroCella(...c)))
+    S.scena.add(o)
+    out.push(o)
+  })
+  return out
+}
+// dove un rullo si divide: il pezzo dritto del padre diventa un pezzo a T (il Blender: ovest-est con il braccio a nord)
+function mettiT(padre, k, cellaRamo) {
+  const o = padre.pezzi3d[k]
+  if (!o || o.userData.tipo !== 'rulli' || !Z.pezzi['rulli-T']) return
+  const dr = lato(padre.celle[k], cellaRamo)
+  if (dr < 0 || (Math.round(o.rotation.y / (Math.PI / 2)) % 2 === 0 ? 0 : 1) !== (dr + 1) % 2) return
+  const t = Z.pezzi['rulli-T'].clone()
+  t.userData.tipo = 'rulli-T'
+  t.rotation.y = (((dr - 1 + 4) % 4) * Math.PI) / 2
+  t.position.copy(o.position)
+  S.scena.remove(o)
+  S.scena.add(t)
+  padre.pezzi3d[k] = t
+}
+function togliT(padre, k, senza) {
+  const o = padre.pezzi3d[k]
+  if (!o || o.userData.tipo !== 'rulli-T' || nastri.some((x) => x !== senza && ((x.padre === padre && x.k === k) || (x.fondeIn === padre && x.kf === k)))) return
+  const d = Z.pezzi.rulli.clone()
+  d.userData.tipo = 'rulli'
+  d.rotation.y = (Math.round(o.rotation.y / (Math.PI / 2)) % 2) * Math.PI / 2
+  d.position.copy(o.position)
+  S.scena.remove(o)
+  S.scena.add(d)
+  padre.pezzi3d[k] = d
+}
+function togliPezzi3d(lista) { for (const o of lista) S.scena.remove(o) }
+function contaScorta(n) { G.scorta += n; aggiornaBarra() }
+
+// disegno col dito: parte dal macchinario, ogni quadretto nuovo usa un pezzo della scorta o si paga
+function iniziaDisegno(m) {
+  if (m.nastro) togliNastro(m.nastro)
+  G.disegno = { m, celle: [], pezzi3d: [], tavoloPrima: m.tav.uscita, entrataPrima: m.tav.entrata, colDa: null }
+  aggiornaSegni()
+}
+// diramazione: un rullo nuovo parte da un quadretto di un rullo già disegnato (stessa sorgente, un'altra destinazione)
+function nastroDiCella(i, j) {
+  const v = occ[chiave(i, j)]
+  return v <= -10 ? nastri.find((n) => n.id === -10 - v) || null : null
+}
+function iniziaRamo(n, k) {
+  if (nastri.filter((x) => x.padre && x.da === n.da).length >= C.nastro.rami) { avviso(TX.troppiRami); return false }
+  G.disegno = { m: n.da, padre: n, k, celle: [], pezzi3d: [], colDa: n.colDa }
+  aggiornaSegni()
+  return true
+}
+const vicinoA4 = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) === 1
+function aggiungiCella(c) {
+  if (G.scorta > 0) G.scorta--
+  else if (G.soldi >= C.nastro.pezzo) { G.soldi -= C.nastro.pezzo; conti() } else { if (!G.disegno.povero) avviso(TX.pochi); G.disegno.povero = true; return false }
+  G.disegno.celle.push(c)
+  suona.tac()
+  return true
+}
+function disegnaVerso(p) {
+  const D = G.disegno
+  const m = D.m
+  const [ti, tj] = cellaDi(p)
+  if (!D.celle.length) {
+    if (!dentro(ti, tj) || occ[chiave(ti, tj)] !== 0) return
+    if (D.padre) {
+      if (!vicinoA4([ti, tj], D.padre.celle[D.k])) return
+      if (!aggiungiCella([ti, tj])) return
+    } else {
+      const col = attaccoDa(m, ti, tj)
+      if (col == null) return
+      if (!aggiungiCella([ti, tj])) return
+      if (m.edificio) D.colDa = col; else mettiTavolo(m, 'uscita', col)
+    }
+  } else {
+    for (let passi = 0; passi < 60; passi++) {
+      const [li, lj] = D.celle[D.celle.length - 1]
+      if (li === ti && lj === tj) break
+      const dx = ti - li
+      const dy = tj - lj
+      const nx = Math.abs(dx) >= Math.abs(dy) ? [li + Math.sign(dx), lj] : [li, lj + Math.sign(dy)]
+      const prec = D.celle[D.celle.length - 2]
+      if (prec && prec[0] === nx[0] && prec[1] === nx[1]) { D.celle.pop(); contaScorta(1); continue }
+      // il dito torna sul macchinario (o sul rullo di partenza): si toglie anche il primo pezzo
+      if (D.celle.length === 1 && (D.padre ? nx[0] === D.padre.celle[D.k][0] && nx[1] === D.padre.celle[D.k][1] : m.celle.some(([a, b]) => a === nx[0] && b === nx[1]))) { D.celle.pop(); contaScorta(1); break }
+      if (!dentro(...nx) || occ[chiave(...nx)] !== 0 || D.celle.some(([a, b]) => a === nx[0] && b === nx[1])) break
+      if (!aggiungiCella(nx)) break
+    }
+  }
+  rifaiAnteprima()
+}
+function rifaiAnteprima() {
+  const D = G.disegno
+  togliPezzi3d(D.pezzi3d)
+  if (!D.celle.length) { D.pezzi3d = []; aggiornaSegni(); return }
+  const prima = D.padre ? D.padre.celle[D.k] : cellaMacchina(D.m, D.m.edificio ? D.colDa : D.m.tav.uscita, 0)
+  const ult = D.celle[D.celle.length - 1]
+  const fine = arrivo(D.m, ...ult)
+  let dopo_ = null
+  if (fine?.d === SPIAZZO) dopo_ = fine.cella
+  else if (fine) dopo_ = cellaMacchina(fine.d, fine.col, 0)
+  D.pezzi3d = pezziNastro(D.celle, prima, dopo_)
+  aggiornaSegni()
+}
+function finisciDisegno() {
+  const D = G.disegno
+  G.disegno = null
+  if (!D) return
+  togliPezzi3d(D.pezzi3d)
+  // si accorcia fino all'ultimo quadretto da cui si arriva a un macchinario dopo o allo spiazzo
+  let k = D.celle.length - 1
+  let fine = null
+  for (; k >= 0; k--) { fine = arrivo(D.m, ...D.celle[k]); if (fine) break }
+  const avanzo = D.celle.length - (k + 1)
+  if (avanzo) contaScorta(avanzo)
+  if (k < 0) {
+    if (D.celle.length) avviso(TX.nonVa)
+    if (!D.m.edificio && !D.padre) {
+      D.m.tav.uscita = D.tavoloPrima
+      D.m.tav.entrata = D.entrataPrima
+      aggiornaMacchina(D.m)
+    }
+    aggiornaSegni()
+    return
+  }
+  creaNastro(D.m, fine, D.celle.slice(0, k + 1), false, D.colDa, D.padre, D.k)
+  aggiornaSegni()
+  tut?.segna('nastroDisegnato')
+}
+// punti del rullo n dalla partenza fino al centro del suo quadretto k (un ramo di un ramo parte dal suo padre)
+function stradaFinoA(n, k) {
+  return [...(n.padre ? stradaFinoA(n.padre, n.k) : [n.punti[0]]), ...n.celle.slice(0, k + 1).map((c) => centroCella(...c))]
+}
+function creaNastro(da, fine, celle, zitto, colDa, padre = null, kPadre = 0) {
+  const mat = !!da.edificio // rullo dei materiali: dal magazzino a un macchinario
+  const n = { id: ++ultimoNastro, da, a: fine.d, celle, pezzi: [], tocchi: [], mat, colDa, padre, k: kPadre, via: 0, fondeIn: fine.fonde || null,
+    fine: fine.fonde ? { cellaB: fine.fonde.celle[fine.kf] } : fine.d === SPIAZZO ? { cella: fine.cella } : { col: fine.col } }
+  if (mat) { (da.nastriMat = da.nastriMat || []).push(n); fine.d.nastriMatIn.push(n) } else if (!padre) { da.nastro = n; da.fisso.uscita = true }
+  let dopo_
+  if (mat) dopo_ = cellaMacchina(fine.d, fine.col, 0)
+  else if (fine.fonde) dopo_ = fine.fonde.celle[fine.kf]
+  else if (fine.d === SPIAZZO) dopo_ = fine.cella
+  else {
+    n.via = viaLibera(fine.d)
+    const chi = n.via ? 'entrata2' : 'entrata'
+    fine.d.nastriIn.push(n)
+    fine.d.fisso[chi] = true
+    mettiTavolo(fine.d, chi, fine.col)
+    dopo_ = cellaMacchina(fine.d, fine.col, 0)
+  }
+  n.pezzi3d = pezziNastro(celle, padre ? padre.celle[kPadre] : cellaMacchina(da, mat ? colDa : da.tav.uscita, 0), dopo_)
+  // strada dei pezzi: dal tavolino d'uscita, al centro dei quadretti, al tavolino d'entrata (o al bordo dello spiazzo)
+  const ult = centroCella(...celle[celle.length - 1])
+  const bordo = mat ? centroCella(...cellaMacchina(fine.d, fine.col, 0)) : fine.fonde ? centroCella(...fine.fonde.celle[fine.kf]) : fine.d === SPIAZZO ? (() => { const s = centroCella(...fine.cella); return { x: (ult.x + s.x) / 2, y: (ult.y + s.y) / 2 } })() : posTavolo(fine.d, 'entrata')
+  n.punti = dritta([...(padre ? stradaFinoA(padre, kPadre) : [mat ? centroCella(...cellaMacchina(da, colDa, 0)) : posTavolo(da, 'uscita')]), ...celle.map((c) => centroCella(...c)), bordo])
+  n.lungo = 0
+  for (let i = 0; i + 1 < n.punti.length; i++) n.lungo += dist(n.punti[i], n.punti[i + 1])
+  n.ferma = fine.d === SPIAZZO || fine.fonde ? n.lungo : n.lungo - (mat ? 0.2 : 0.35)
+  if (fine.fonde) { n.sFonde = sSu(fine.fonde, bordo); n.via = fine.fonde.via }
+  const g = new T.Group()
+  S.scena.add(g)
+  n.gruppo = g
+  for (const c of celle) {
+    const p = centroCella(...c)
+    const v = new T.Group()
+    v.position.copy(P3(p))
+    g.add(v)
+    aggiungiTocco(v, Q, 0.85, Q, { tipo: 'nastro', n })
+  }
+  nastri.push(n)
+  if (padre) mettiT(padre, kPadre, celle[0])
+  if (fine.fonde) { n.kf = fine.kf; mettiT(fine.fonde, fine.kf, celle[celle.length - 1]) }
+  occupa()
+  if (zitto) return n
+  suona.metallo()
+  avviso(TX.collegato)
+  salva()
+  return n
+}
+// un rullo di pezzi non arriva più al macchinario: il suo tavolino si libera (il secondo sparisce, i suoi pezzi passano sul primo)
+function liberaEntrata(m, n) {
+  m.nastriIn.splice(m.nastriIn.indexOf(n), 1)
+  const chi = n.via ? 'entrata2' : 'entrata'
+  m.fisso[chi] = false
+  if (n.via) {
+    for (const x of m.entrata) if (x.via === 1) x.via = 0
+    if (m.tavoli.entrata2) { S.scena.remove(m.tavoli.entrata2); delete m.tavoli.entrata2 }
+    m.tav.entrata2 = null
+  }
+  aggiornaMacchina(m)
+}
+// distanza lungo il rullo n del punto p (il più vicino al suo percorso)
+function sSu(n, p) {
+  let s = 0
+  let meglio = Infinity
+  let sm = 0
+  for (let i = 0; i + 1 < n.punti.length; i++) {
+    const a = n.punti[i]
+    const b = n.punti[i + 1]
+    const l = dist(a, b)
+    if (l < 1e-6) continue
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (l * l)))
+    const d = dist({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, p)
+    if (d < meglio - 1e-9) { meglio = d; sm = s + l * t }
+    s += l
+  }
+  return sm
+}
+function togliNastro(n, zitto) {
+  if (!nastri.includes(n)) return
+  for (const r of nastri.filter((x) => x.padre === n || x.fondeIn === n)) togliNastro(r, true) // i rami e i rulli che si uniscono vanno col rullo principale
+  togliPezzi3d(n.pezzi3d)
+  S.scena.remove(n.gruppo)
+  if (n.padre && nastri.includes(n.padre)) togliT(n.padre, n.k, n)
+  if (n.fondeIn && nastri.includes(n.fondeIn)) togliT(n.fondeIn, n.kf, n)
+  for (let k = tocchi.length - 1; k >= 0; k--) if (tocchi[k].userData.n === n) tocchi.splice(k, 1)
+  if (n.mat) {
+    // i materiali che viaggiavano tornano nella scorta del magazzino
+    for (const x of n.pezzi) { S.scena.remove(x.p.o); G.mat[x.p.k] = (G.mat[x.p.k] || 0) + 1 }
+    n.pezzi = []
+    n.da.nastriMat.splice(n.da.nastriMat.indexOf(n), 1)
+    n.a.nastriMatIn.splice(n.a.nastriMatIn.indexOf(n), 1)
+    rifaiMagazzino()
+  } else {
+    // i pezzi che viaggiavano tornano sul tavolino di partenza
+    for (const x of n.pezzi) n.da.uscita.unshift(x.p)
+    n.pezzi = []
+    rifaiPila(n.da)
+    if (!n.padre) { n.da.nastro = null; n.da.fisso.uscita = false }
+    if (n.a !== SPIAZZO && !n.fondeIn) liberaEntrata(n.a, n)
+  }
+  nastri.splice(nastri.indexOf(n), 1)
+  contaScorta(n.celle.length)
+  aggiornaMacchina(n.da)
+  occupa()
+  if (!zitto) suona.metallo()
+  salva()
+}
+// scheda del nastro (si aggiorna da sola): stato, da dove a dove, cosa porta, quanti pezzi ci sono ora
+function infoNastro(n) {
+  const I = TX.nastroInfo
+  const nome = (m) => (m === SPIAZZO ? I.camion : m.edificio ? TX.magazzino : TX.macchine[m.nome])
+  let fine = n // se il rullo si unisce a un altro, arriva dove arriva l'altro
+  while (fine.fondeIn && nastri.includes(fine.fondeIn)) fine = fine.fondeIn
+  const primo = n.pezzi[0]
+  let stato = 'scorre'
+  let motivo = ''
+  if (n.mat) {
+    if (!n.pezzi.length) {
+      const serve = materialiPer(n.a)
+      const sul = n.a.nastriMatIn.flatMap((b) => b.pezzi)
+      const sotto = serve.filter((x) => (n.a.mat[x] || 0) + sul.filter((y) => y.p.k === x).length < C.nastro.scortaMacchina)
+      if (!sotto.length) { stato = 'vuoto'; motivo = I.abbastanza } else if (sotto.every((x) => !(G.mat[x] > 0))) { stato = 'bloccato'; motivo = I.noMateriale } else { stato = 'vuoto'; motivo = I.niente }
+    }
+  } else if (!n.pezzi.length) { stato = 'vuoto'; motivo = I.niente } else if (primo.s >= n.ferma - 0.01) {
+    if (n.fondeIn) { stato = 'bloccato'; motivo = I.rulloPieno } else if (n.a !== SPIAZZO && n.a.su) { stato = 'bloccato'; motivo = I.inSposta } else if (!haPosto(n.a, n.via)) { stato = 'bloccato'; motivo = n.a === SPIAZZO ? I.bancalePieno : I.macchinaPiena }
+  }
+  const porta = n.mat ? materialiPer(n.a).map((x) => TX.materiali[x]).join(', ') : TX.stadi[C.macchine[n.da.nome]?.esce] || ''
+  return { stato, motivo, da: nome(n.da), a: nome(fine.a), porta, sopra: `${n.pezzi.length}/${Math.floor(n.ferma / C.nastro.distanza) + 1}` }
+}
+function schedaNastro(n) {
+  const I = TX.nastroInfo
+  const html = () => {
+    if (!nastri.includes(n)) return ''
+    const x = infoNastro(n)
+    const cl = x.stato === 'bloccato' ? 'ferma' : x.stato === 'vuoto' ? 'attesa' : ''
+    return `<div class="stato ${cl}"><i></i>${I[x.stato] ?? I.scorre}${x.motivo ? `<span>${x.motivo}</span>` : ''}</div>`
+      + dati([[I.da, x.da], [I.a, x.a]]) + dati([[I.porta, x.porta], [I.sopra, x.sopra], [I.lunghezza, n.celle.length]])
+      + `<div class="tasti">${tasto('togli', TX.togli)}</div>`
+  }
+  FIN.apri({
+    chiave: `nastro-${n.id}`, titolo: TX.nastro, schede: [{ id: 'u', nome: TX.nastro, html, vivo: true }],
+    az: { togli() { chiudi(); togliNastro(n); avviso(`${TX.inScorta}: ${G.scorta}`) } }
+  })
+}
+function suNastro(n, s) {
+  let resto = s
+  for (let i = 0; i + 1 < n.punti.length; i++) {
+    const l = dist(n.punti[i], n.punti[i + 1])
+    if (resto <= l || i + 2 === n.punti.length) {
+      const t = Math.min(1, resto / l)
+      return { x: n.punti[i].x + (n.punti[i + 1].x - n.punti[i].x) * t, y: n.punti[i].y + (n.punti[i + 1].y - n.punti[i].y) * t }
+    }
+    resto -= l
+  }
+  return n.punti[n.punti.length - 1]
+}
+function muoviNastri(dt) {
+  const D = C.nastro.distanza
+  for (const n of nastri) {
+    const ultimo = n.pezzi[n.pezzi.length - 1]
+    if (n.mat) {
+      // dal magazzino parte il materiale che serve, finché il macchinario ne ha abbastanza
+      // parte, a turno, ogni materiale che serve al macchinario (anche quello portato da un altro rullo conta)
+      const serve = materialiPer(n.a)
+      const sul = n.a.nastriMatIn.flatMap((b) => b.pezzi)
+      let k = null
+      for (let t = 0; t < serve.length && !k; t++) {
+        const x = serve[((n.giro || 0) + t) % serve.length]
+        if ((n.a.mat[x] || 0) + sul.filter((y) => y.p.k === x).length < C.nastro.scortaMacchina && G.mat[x] > 0) { k = x; n.giro = (n.giro || 0) + t + 1 }
+      }
+      if (k && !n.da.su && (!ultimo || ultimo.s >= D)) {
+        G.mat[k]--
+        rifaiMagazzino()
+        const o = modelloMateriale(k)
+        o.position.y = 0.77
+        n.pezzi.push({ p: { k, o }, s: 0 })
+      }
+    } else if (n.da.uscita.length && !n.da.su) {
+      // dal tavolino d'uscita il pezzo sale sul rullo che è di turno (con i rami, a turno); se non ha posto passa il turno
+      const gruppo = nastri.filter((x) => x.da === n.da && !x.mat)
+      const di = gruppo[(n.da.turno || 0) % gruppo.length]
+      if (di === n) {
+        n.da.turno = (n.da.turno || 0) + 1
+        if (!ultimo || ultimo.s >= D) n.pezzi.push({ p: n.da.uscita.shift(), s: 0 })
+      }
+    }
+    // in fila: il primo si ferma alla fine, gli altri a distanza
+    let fino = n.ferma
+    for (const x of n.pezzi) {
+      x.s = Math.max(0, Math.min(fino, x.s + C.nastro.velocita * dt))
+      fino = x.s - D
+      const p = suNastro(n, x.s)
+      const o = x.p.o
+      o.position.x = p.x
+      o.position.z = -p.y
+      o.position.y += (0.77 - o.position.y) * Math.min(1, dt * 8)
+    }
+    const primo = n.pezzi[0]
+    if (n.mat) {
+      if (primo && primo.s >= n.ferma - 0.01) {
+        n.pezzi.shift()
+        S.scena.remove(primo.p.o)
+        n.a.mat[primo.p.k] = (n.a.mat[primo.p.k] || 0) + 1
+        suona.gomma()
+      }
+      continue
+    }
+    if (n.fondeIn) {
+      // il rullo si unisce a un altro: il pezzo sale quando sull'altro c'è posto (davanti e dietro, alla distanza giusta)
+      const b = n.fondeIn
+      if (primo && primo.s >= n.ferma - 0.01 && nastri.includes(b)) {
+        const i = b.pezzi.findIndex((x) => x.s < n.sFonde)
+        const dopo_ = i < 0 ? b.pezzi.length : i
+        const davanti = b.pezzi[dopo_ - 1]
+        const dietro = b.pezzi[dopo_]
+        if ((!davanti || davanti.s - n.sFonde >= D) && (!dietro || n.sFonde - dietro.s >= D)) {
+          n.pezzi.shift()
+          primo.s = n.sFonde
+          b.pezzi.splice(dopo_, 0, primo)
+        }
+      }
+      continue
+    }
+    if (primo && primo.s >= n.ferma - 0.01 && (n.a === SPIAZZO || !n.a.su) && haPosto(n.a, n.via)) {
+      n.pezzi.shift()
+      prenota(n.a, n.via)
+      consegna(primo.p, n.a, n.via)
+    }
+  }
+}
+
+// ---------- modalità nastro, griglia e quadretti colorati ----------
+function modoNastro(si) {
+  if (si && G.su) return
+  G.nastroModo = si
+  if (!si && G.disegno) finisciDisegno()
+  $('#modo').classList.toggle('si', si)
+  aggiornaBarra()
+  aggiornaSegni()
+  if (si) { avviso(TX.nastroModo); tut?.segna('nastroAperto') }
+}
+function aggiornaBarra() { $('#scorta').textContent = corto(G.scorta) }
+let linee = null
+let segni = null
+const COLORI_SEGNO = { va: new T.Color(0x9fd4a6), no: new T.Color(0xe7a094), parte: new T.Color(0xf4d27a), arriva: new T.Color(0x9fd4a6), zona: new T.Color(0xd9cfc0) }
+// le righe del pavimento coprono solo la parte comprata (il capannone e i terreni nuovi)
+function lineeGriglia() {
+  const c = Z.misure.capannone
+  const E = Z.misure.ext
+  const v = []
+  const riga = (a, b) => v.push(...V(a[0], a[1], 0.012).toArray(), ...V(b[0], b[1], 0.012).toArray())
+  const x1 = c.x1 + (G.terreni.est ? E : 0)
+  const y1 = c.y1 + (G.terreni.nord ? E : 0)
+  for (let x = c.x0; x <= x1 + 1e-6; x += Q) riga([x, c.y0], [x, y1])
+  for (let y = c.y0; y <= y1 + 1e-6; y += Q) riga([c.x0, y], [x1, y])
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(v, 3))
+  return geo
+}
+function creaSegni() {
+  linee = new T.LineSegments(lineeGriglia(), new T.LineBasicMaterial({ color: 0x8c8579, toneMapped: false }))
+  linee.visible = false
+  S.scena.add(linee)
+  const quad = new T.PlaneGeometry(Q * 0.9, Q * 0.9)
+  quad.rotateX(-Math.PI / 2)
+  segni = new T.InstancedMesh(quad, new T.MeshBasicMaterial({ toneMapped: false }), 1400)
+  segni.count = 0
+  segni.frustumCulled = false
+  S.scena.add(segni)
+}
+function aggiornaSegni() {
+  const lista = [] // [cella, colore]
+  if (G.su) {
+    const m = G.su.m
+    const z = zonaAltri(m)
+    const mie = new Set(m.celle.map(([i, j]) => chiave(i, j)))
+    for (let k = 0; k < z.length; k++) if (z[k] && !mie.has(k) && occ[k] === 0) lista.push([[k % GW, Math.floor(k / GW)], 'zona'])
+    for (const [i, j] of m.celle) lista.push([[i, j], dentro(i, j) && occ[chiave(i, j)] === 0 && !z[chiave(i, j)] ? 'va' : 'no'])
+  } else if (G.nastroModo) {
+    const D = G.disegno
+    for (let j = 0; j < GH; j++) {
+      for (let i = 0; i < GW; i++) {
+        if (occ[chiave(i, j)] !== 0) continue
+        if (D && D.celle.length) {
+          if (arrivo(D.m, i, j)) lista.push([[i, j], 'arriva'])
+        } else if (D?.padre) {
+          if (vicinoA4([i, j], D.padre.celle[D.k])) lista.push([[i, j], 'parte'])
+        } else {
+          const ms = D ? [D.m] : [...lavorano(), ED.magazzino].filter((m) => !m.su)
+          if (ms.some((m) => attaccoDa(m, i, j) != null)) lista.push([[i, j], 'parte'])
+        }
+      }
+    }
+    if (!D) for (const m of lavorano()) if (!m.su && !m.nastro && m.tav.uscita != null) lista.push([cellaMacchina(m, m.tav.uscita, 0), 'parte'])
+    // i quadretti dei rulli già disegnati: da lì si può far partire un ramo
+    if (!D) for (const n of nastri) n.celle.forEach(([i, j], k) => { if (k < n.celle.length - 1 || n.celle.length === 1) lista.push([[i, j], 'zona']) })
+  }
+  linee.visible = !!(G.su || G.nastroModo)
+  const mat = new T.Matrix4()
+  segni.count = Math.min(lista.length, 1400)
+  for (let k = 0; k < segni.count; k++) {
+    const [[i, j], col] = lista[k]
+    mat.setPosition(P3(centroCella(i, j), 0.016))
+    segni.setMatrixAt(k, mat)
+    segni.setColorAt(k, COLORI_SEGNO[col])
+  }
+  segni.instanceMatrix.needsUpdate = true
+  if (segni.instanceColor) segni.instanceColor.needsUpdate = true
+}
+
+// ---------- operai: corpo a pezzi con giunture (bacino, busto, testa, braccia, avambracci, cosce, stinchi) ----------
+const GIUNTURE = ['op-busto', 'op-testa', 'op-braccioS', 'op-braccioD', 'op-avambraccioS', 'op-avambraccioD', 'op-cosciaS', 'op-cosciaD', 'op-stincoS', 'op-stincoD']
+function creaOperaio() {
+  const corpo = Z.pezzi['op-bacino'].clone()
+  const P = { bacino: corpo }
+  for (const k of GIUNTURE) P[k.slice(3)] = corpo.getObjectByName(k)
+  const g = new T.Group().add(corpo)
+  return { g, P, altezza: corpo.position.y }
+}
+
+const PORTA_UFFICIO = { x: 7.35, y: 8.7 }
+function assumi(m, giaQui) {
+  const { g, P, altezza } = creaOperaio()
+  g.position.copy(P3(giaQui ? m.lavoratore : PORTA_UFFICIO))
+  S.scena.add(g)
+  const o = { g, P, altezza, m, t: 0, fase: 0, livello: 1, stato: 'va', mossa: 0, porta: null, prenotato: null, riposo: 3 + Math.random() * 4 }
+  o.compiti = giaQui ? [] : [{ stato: 'va', punti: cammino(PORTA_UFFICIO, m.lavoratore) || [P3(m.lavoratore)] }]
+  m.operaio = o
+  G.operai.push(o)
+  aggiungiTocco(g, 0.7, 1.9, 0.7, { tipo: 'operaio', o })
+  if (!giaQui) salva()
+}
+// il macchinario si sposta: l'operaio lascia quello che fa (il pezzo in mano torna sul tavolino d'uscita)
+function fermaOperaio(o) {
+  if (o.porta?.materiale) { o.g.remove(o.porta.o); o.porta = null }
+  if (o.porta) { o.m.uscita.unshift(o.porta); S.scena.add(o.porta.o); o.porta.o.rotation.set(0, 0, 0); o.porta = null; rifaiPila(o.m) }
+  if (o.prenotato) { disdici(o.prenotato); o.prenotato = null }
+  o.compiti = []
+  o.mossa = 0
+}
+
+const giraVerso = (o, dir, dt) => {
+  const voluto = Math.atan2(dir.x, dir.z)
+  const d = Math.atan2(Math.sin(voluto - o.g.rotation.y), Math.cos(voluto - o.g.rotation.y))
+  o.g.rotation.y += limita(d, -7 * dt, 7 * dt)
+  return Math.abs(d)
+}
+const campana = (q_) => Math.sin(Math.PI * limita(q_, 0, 1))
+
+let avvisoStrada = 0
+function stradaChiusa() {
+  if (performance.now() - avvisoStrada > 10000) { avvisoStrada = performance.now(); avviso(TX.strada) }
+  return [{ stato: 'aspetta', durata: 1.5 }]
+}
+// passi per usare un proprio tavolino: se è lontano ci va accanto, poi torna al suo posto
+function alTavolo(o, chi, stato, fatto) {
+  const m = o.m
+  const piedi = inPiediPer(m, chi)
+  const c = []
+  if (piedi !== m.lavoratore) c.push({ stato: 'va', punti: [P3(piedi)] })
+  c.push({ stato, verso: posTavolo(m, chi), fatto })
+  if (piedi !== m.lavoratore) c.push({ stato: 'va', punti: [P3(m.lavoratore)] })
+  return c
+}
+// cosa fare adesso (l'operaio è al suo posto davanti al macchinario)
+function decidi(o) {
+  const m = o.m
+  if (m.su) return [{ stato: 'aspetta', durata: 0.5 }]
+  // senza nastro porta lui il pezzo finito al macchinario dopo (se ha posto) o allo spiazzo
+  const d = m.nastro || !m.uscita.length ? null : dopo(m, m.uscita[0].stadio) || SPIAZZO
+  if (m.uscita.length && d && haPosto(d)) {
+    const piedi = inPiediPer(m, 'uscita')
+    const lascia = d === SPIAZZO ? vicinoAlBancale() : inPiediPer(d, 'entrata')
+    const andata = cammino(piedi, lascia)
+    const ritorno = andata && cammino(lascia, m.lavoratore)
+    if (!andata || !ritorno) return stradaChiusa()
+    prenota(d)
+    o.prenotato = d
+    const prendi = alTavolo(o, 'uscita', 'prende', () => {
+      const p = m.uscita.shift()
+      if (p) { rifaiPila(m); return tieni(o, p) }
+      disdici(d) // il pezzo è salito su un nastro appena montato: non c'è niente da portare
+      o.prenotato = null
+      o.compiti.length = 1
+    })
+    if (prendi[prendi.length - 1].stato === 'va') prendi.pop() // parte da accanto al tavolino
+    return [
+      ...prendi,
+      { stato: 'va', punti: andata },
+      {
+        stato: 'posa', verso: d === SPIAZZO ? { x: Z.misure.bancale[0], y: Z.misure.bancale[1] } : posTavolo(d, 'entrata'), fatto() {
+          const p = o.porta
+          o.porta = null
+          o.prenotato = null
+          if (p) consegna(p, d); else disdici(d)
+        }
+      },
+      { stato: 'va', punti: ritorno }
+    ]
+  }
+  // materiali: se ne mancano va a prenderli al magazzino dello spiazzo (se ce ne sono)
+  const k = C.macchine[m.nome]
+  const servono = materialiPer(m)
+  const manca = servono.find((x) => !(m.mat[x] > 0))
+  if (manca) {
+    if (m.nastriMatIn.length) { // il rullo porta i materiali: l'operaio aspetta al suo posto
+      segnala(m, G.mat[manca] > 0 || m.nastriMatIn.some((b) => b.pezzi.some((x) => x.p.k === manca)) ? null : 'senza')
+      return [{ stato: 'aspetta', durata: 0.5 }]
+    }
+    if (!(G.mat[manca] > 0)) { segnala(m, 'senza'); return [{ stato: 'aspetta', durata: 1 }] }
+    const lascia = vicinoAlMagazzino()
+    const andata = cammino(m.lavoratore, lascia)
+    const ritorno = andata && cammino(lascia, m.lavoratore)
+    if (!andata || !ritorno) return stradaChiusa()
+    return [
+      { stato: 'va', punti: andata },
+      { stato: 'prende', verso: portaMagazzino(), fatto() {
+        const n = Math.min(C.porta, G.mat[manca] || 0)
+        if (!n) return
+        G.mat[manca] -= n
+        m.mat[manca] = (m.mat[manca] || 0) + n
+        rifaiMagazzino()
+        tieni(o, { o: modelloMateriale(manca), materiale: true })
+      } },
+      { stato: 'va', punti: ritorno },
+      { stato: 'posa', verso: m.lavoratore, fatto() { if (o.porta?.materiale) { o.g.remove(o.porta.o); o.porta = null } } }
+    ]
+  }
+  segnala(m, null)
+  // lavora se il tavolino d'uscita ha posto e c'è da lavorare (pezzo in entrata o materiale)
+  const daEntrata = m.entrata.some((x) => !x.aMano) // i pezzi a mano li lavora solo il giocatore
+  if (m.uscita.length < C.attesa && (!K.conEntrata(m.nome) || daEntrata || k.oppure)) {
+    let dentro_ = null
+    const c = []
+    const primoPezzo = m.entrata.find((x) => !x.aMano)
+    if (daEntrata) c.push(...alTavolo(o, primoPezzo.via && m.tav.entrata2 != null ? 'entrata2' : 'entrata', 'prende', () => { dentro_ = m.entrata.splice(m.entrata.findIndex((x) => !x.aMano), 1)[0]; if (dentro_) { S.scena.remove(dentro_.o); rifaiPila(m, 'entrata') } }))
+    else if (k.oppure) m.mat[k.oppure]--
+    if (k.usa) m.mat[k.usa]--
+    c.push({ stato: 'lavora', durata: k.tempo / (1 + 0.15 * (m.livello - 1)) })
+    c.push(...alTavolo(o, 'uscita', 'posa', () => {
+      contaFatto(m)
+      const pezzo = K.lavora(m.nome, dentro_)
+      pezzo.stelle = Math.min(pezzo.stelle, stelleOperaio(o))
+      if (m.nome === 'smontagomme') pezzo.modello = K.modelloPer(m.modello, pezzo, livelloOra())
+      if (m.nome === 'verniciatura') pezzo.verniciato = true
+      else if (dentro_?.verniciato) pezzo.verniciato = true
+      pezzo.o = modelloPezzo(pezzo)
+      m.uscita.push(pezzo)
+      const a = PILA_TAVOLO(posTavolo(m, 'uscita'), m.uscita.length - 1)
+      const da = o.g.localToWorld(new T.Vector3(0, 0.9, 0.45))
+      mov.vai(0.25, (x) => pezzo.o.position.lerpVectors(da, a, x)).then(() => suona.gomma())
+    }))
+    return c
+  }
+  return [{ stato: 'aspetta', durata: 0.6 }]
+}
+// ---------- lavoro a mano: si entra nel macchinario e si lavora col dito (pagina a parte), poi si torna col pezzo ----------
+const haMateriale = (m, x) => (m.mat[x] || 0) + (G.mat[x] || 0) > 0
+function puoiAMano(m) {
+  const k = C.macchine[m.nome]
+  if (m.su || m.uscita.length >= C.attesa + 2) return false
+  if (k.usa && !haMateriale(m, k.usa)) return false
+  if (K.conEntrata(m.nome) && !m.entrata.length && !(k.oppure && haMateriale(m, k.oppure))) return false
+  return true
+}
+function entraAMano(m) {
+  salva()
+  const o = ordineInCorso() // se c'è un ordine in corso: strada da fare, modello e stelle minime per poter consegnare
+  const strada = o && o.accettato && o.fatti < o.n && m.nome === stradaOrdine(o)[0] ? stradaOrdine(o).map(macchinaDi) : null
+  // tutta la catena a mano (banco della ruota e postazioni, fino a 12 macchinari) si fa nella stessa scena, senza ricaricare la pagina
+  const catena = []
+  if (strada) catena.push(...strada.slice(1))
+  else {
+    let da = m
+    while (catena.length < 11) {
+      const n = dopoAMano(da, C.macchine[da.nome].esce)
+      if (!n || n.id === m.id || catena.some((x) => x.id === n.id)) break
+      catena.push(n)
+      da = n
+    }
+  }
+  // ordine speciale: tutti i pezzi che restano (e che i materiali permettono) si fanno nella stessa scena, senza caricamenti in mezzo
+  let restano = 0
+  if (strada) {
+    const disp = (x, k) => (x.mat[k] || 0) + (G.mat[k] || 0)
+    restano = Math.max(1, Math.min(o.n - o.fatti, ...strada.filter((x) => C.macchine[x.nome].usa).map((x) => disp(x, C.macchine[x.nome].usa)),
+      ...(strada[0].nome === 'smontagomme' ? [strada[0].entrata.length + disp(strada[0], 'cerchio')] : [])))
+  }
+  // i macchinari mai usati prima: la prima volta c'è il loro mini tutorial
+  const nuovi = [m, ...catena].filter((x) => !x.fatti || G.rifaiMini).map((x) => x.nome)
+  const ordine = o ? `&min=${o.stelle}${strada ? `&ord=${o.id}&modello=${o.modello || ''}&ordine=${restano}` : ''}` : ''
+  location.href = `mano.html?m=${m.nome}&id=${m.id}${nuovi.length ? `&nuovi=${nuovi.join(',')}` : ''}${ordine}${catena.length ? `&catena=${catena.map((x) => `${x.nome}:${x.id}`).join(',')}` : ''}`
+}
+const usaMateriale = (m, x) => { if (m.mat[x] > 0) m.mat[x]--; else if (G.mat[x] > 0) { G.mat[x]--; rifaiMagazzino() } }
+// al ritorno dal lavoro a mano: il pezzo fatto va sul tavolino d'uscita del macchinario
+let perOrdine = false // il lavoro a mano che si sta contando era la strada di un ordine: finisce dove finisce la strada
+function pezzoAMano() {
+  let r = null
+  try { r = JSON.parse(localStorage.getItem('officina-turbo-mano')) } catch { /* niente */ }
+  localStorage.removeItem('officina-turbo-mano')
+  if (!r) return
+  perOrdine = !!r.ord
+  if (!r.serie) return elaboraAMano(r)
+  // più pezzi di un ordine fatti di seguito nella stessa scena: si contano tutti, il volo sul foglio resta solo per l'ultimo
+  const conStelle = (x, st) => ({ ...x, stelle: st, ...(x.seguito ? { seguito: conStelle(x.seguito, st) } : {}) })
+  r.serie.forEach((st, i) => {
+    voloOrdine = i === r.serie.length - 1
+    elaboraAMano({ ...conStelle(r, st), serie: undefined })
+  })
+  voloOrdine = true
+}
+// r = { id, nome, stelle, seguito? }: seguito è il macchinario dopo, già fatto di seguito nella stessa scena
+function elaboraAMano(r) {
+  const m = r && G.macchine.find((x) => x.id === r.id && x.nome === r.nome)
+  if (!m) return
+  const k = C.macchine[m.nome]
+  let dentro_ = null
+  if (m.entrata.length) { dentro_ = m.entrata.splice(Math.max(0, m.entrata.findIndex((x) => x.aMano)), 1)[0]; S.scena.remove(dentro_.o); rifaiPila(m, 'entrata') } else if (k.oppure) usaMateriale(m, k.oppure)
+  if (k.usa) usaMateriale(m, k.usa)
+  const pezzo = K.lavora(m.nome, dentro_)
+  pezzo.stelle = Math.max(1, Math.min(5, r.stelle))
+  if (m.nome === 'smontagomme') pezzo.modello = r.modello || K.modelloPer(m.modello, pezzo, livelloOra())
+  if (m.nome === 'verniciatura' || dentro_?.verniciato) pezzo.verniciato = true
+  pezzo.o = modelloPezzo(pezzo)
+  contaFatto(m)
+  G.tot.mano = (G.tot.mano || 0) + 1
+  avviso(`${TX.macchine[m.nome]}: ${TX.stelle} ${pezzo.stelle}/5`)
+  const n = perOrdine && !r.seguito ? null : dopoAMano(m, pezzo.stadio) // in un ordine la strada finisce dove finisce
+  if (n) { // il lavoro a mano continua a mano: il pezzo va al macchinario dopo e si entra subito
+    pezzo.aMano = true
+    n.entrata.unshift(pezzo)
+    rifaiPila(n, 'entrata')
+    rifaiPila(m)
+    salva()
+    if (r.seguito && r.seguito.id === n.id) return elaboraAMano(r.seguito) // già fatto di seguito: niente nuova pagina
+    if (puoiAMano(n)) setTimeout(() => entraAMano(n), 900)
+    return
+  }
+  fineAMano(m, pezzo)
+}
+// macchinario dopo per un pezzo a mano: fra tutti quelli comprati (anche con l'operaio); salta quelli senza il materiale che serve
+function dopoAMano(m, stadio) {
+  const tutti = G.macchine.filter((x) => !x.edificio && !x.su)
+  let da = m
+  for (let i = 0; i < tutti.length; i++) {
+    const c = K.prossimo(da, stadio, tutti)
+    if (!c.length) return null
+    const buona = c.find((x) => { const u = C.macchine[x.nome].usa; return !u || haMateriale(x, u) })
+    if (buona) return buona
+    da = c[0]
+  }
+  return null
+}
+// fine della catena a mano: se c'è un ordine speciale in corso e il pezzo va bene, conta per l'ordine; altrimenti va sul bancale dei camion
+function fineAMano(m, pezzo) {
+  const o = ordineInCorso()
+  if (o && o.fatti < o.n && combacia(o, pezzo)) return pezzoPerOrdine(o, pezzo, m)
+  alBancale(pezzo, m)
+}
+// il pezzo finito a mano va sul bancale dei camion (se non c'è posto resta sul tavolino d'uscita)
+function alBancale(pezzo, m) {
+  S.scena.add(pezzo.o)
+  if (haPosto(SPIAZZO)) {
+    pezzo.o.position.copy(PILA_BANCALE(G.pila.length))
+    pezzo.o.rotation.set(0, 0, 0)
+    G.pila.push(pezzo)
+    ultimoPezzo = Date.now()
+  } else {
+    const dove = m || G.macchine.find((x) => !x.edificio)
+    dove.uscita.push(pezzo)
+    rifaiPila(dove)
+  }
+  salva()
+}
+// materiali che servono per il prossimo pezzo: quello che consuma sempre e, senza pezzo in entrata, quello di riserva
+function materialiPer(m) {
+  const k = C.macchine[m.nome]
+  const l = []
+  if (k.usa) l.push(k.usa)
+  if (k.oppure && !m.entrata.length && !m.nastriIn.length) l.push(k.oppure)
+  return l
+}
+// statistiche: ogni pezzo fatto lascia l'ora (ultimi minuti); ogni pezzo venduto si conta per modello e stelle
+function contaFatto(m) {
+  m.fatti++
+  m.log = m.log || []
+  m.log.push(Date.now())
+  if (m.log.length > 60) m.log.shift()
+}
+function contaVenduto(p) {
+  const t = G.tot
+  t.venduti++
+  if (K.eRuota(p)) {
+    const k = p.modello || 'citta'
+    t.ruote[k] = (t.ruote[k] || 0) + 1
+    t.stelle[p.stelle] = (t.stelle[p.stelle] || 0) + 1
+  }
+}
+// niente materiali, niente pezzi in giro e pochi soldi: compare il tasto del video (scelta del giocatore) per avere monete
+function bloccato() {
+  if (G.guida < 3 || G.soldi >= C.aiuto.soglia || G.ordini.length || G.pila.length || G.furgoni.length) return false
+  if (Object.values(G.mat).some((n) => n > 0)) return false
+  if (nastri.some((n) => n.pezzi.length)) return false
+  if (G.operai.some((o) => o.porta)) return false
+  return !lavorano().some((m) => m.entrata.length || m.uscita.length || Object.values(m.mat).some((n) => n > 0))
+}
+function mostraAiuto() { $('#aiuto').classList.toggle('si', bloccato()) }
+const stelleOperaio = (o) => (Math.random() < Math.min(0.85, 0.35 + 0.08 * o.livello) ? 4 : 3)
+// un segnale sul macchinario quando è fermo per un motivo (per ora: mancano materiali), con avviso di una riga
+function segnala(m, motivo) {
+  if (m.motivo === motivo) return
+  m.motivo = motivo
+  if (motivo) avviso(`${TX.macchine[m.nome]}: ${TX[motivo]}`)
+  aggiornaSegnale(m)
+}
+function tieni(o, p) {
+  o.porta = p
+  o.g.add(p.o)
+  p.o.position.set(0, 1.02, 0.34)
+  p.o.rotation.set(Math.PI / 2, 0, 0)
+}
+
+function pensa(o, dt) {
+  const m = o.m
+  if (!o.compiti.length) o.compiti = decidi(o)
+  const c = o.compiti[0]
+  o.stato = c.stato
+  const fine = () => { o.compiti.shift(); o.mossa = 0 }
+  if (c.stato === 'va') {
+    const meta = c.punti[0]
+    const d = meta.clone().sub(o.g.position).setY(0)
+    const passo_ = C.operaio.passo * dt * (o.porta ? 0.85 : 1)
+    if (d.length() <= passo_) {
+      o.g.position.copy(meta)
+      c.punti.shift()
+      if (!c.punti.length) fine()
+      return
+    }
+    // si gira prima di partire, poi cammina
+    if (giraVerso(o, d, dt) < 0.6) {
+      o.g.position.addScaledVector(d.normalize(), passo_)
+      o.fase += (passo_ / 1.25) * Math.PI * 2
+    }
+    return
+  }
+  if (c.stato === 'lavora') {
+    giraVerso(o, m.g.position.clone().sub(o.g.position), dt)
+    c.t = (c.t || 0) + dt
+    if (c.t >= c.durata) fine()
+    return
+  }
+  if (c.stato === 'prende' || c.stato === 'posa') {
+    giraVerso(o, P3(c.verso).sub(o.g.position), dt)
+    o.mossa += dt / 1.1
+    if (!c.fatta && o.mossa > 0.5) { c.fatta = true; c.fatto() }
+    if (o.mossa >= 1) fine()
+    return
+  }
+  // aspetta: ogni tanto si asciuga la fronte
+  giraVerso(o, m.g.position.clone().sub(o.g.position), dt)
+  c.t = (c.t || 0) + dt
+  o.riposo -= dt
+  if (o.riposo < 0) { o.mossa += dt / 1.8; if (o.mossa >= 1) { o.mossa = 0; o.riposo = 5 + Math.random() * 5 } }
+  if (c.t >= c.durata && o.mossa === 0) o.compiti.shift()
+}
+
+
+// la posa del corpo segue lo stato; le giunture si muovono morbide verso la posa voluta
+function posa(o, dt) {
+  const P = o.P
+  const v = {} // angoli voluti (x: avanti/indietro)
+  let giu = 0
+  let piega = 0
+  const t = o.t
+  if (o.stato === 'va') {
+    const f = o.fase
+    const passo = 0.42
+    v.cosciaS = -Math.sin(f) * passo
+    v.cosciaD = Math.sin(f) * passo
+    v.stincoS = 0.08 + 0.65 * Math.max(0, Math.cos(f))
+    v.stincoD = 0.08 + 0.65 * Math.max(0, -Math.cos(f))
+    if (o.porta) {
+      v.braccioS = v.braccioD = -0.55
+      v.avambraccioS = v.avambraccioD = -1.05
+    } else {
+      v.braccioS = Math.sin(f) * 0.38
+      v.braccioD = -Math.sin(f) * 0.38
+      v.avambraccioS = -0.25 - Math.max(0, -Math.sin(f)) * 0.35
+      v.avambraccioD = -0.25 - Math.max(0, Math.sin(f)) * 0.35
+    }
+    v.busto = 0.06
+    giu = Math.abs(Math.cos(f)) * 0.025 - 0.012
+    P.busto.rotation.y = Math.sin(f) * 0.07
+  } else {
+    P.busto.rotation.y *= 0.9
+    v.cosciaS = v.cosciaD = 0
+    v.stincoS = v.stincoD = 0.04
+    v.testa = 0.12
+    if (o.stato === 'lavora') {
+      v.busto = 0.28
+      v.testa = 0.35
+      v.braccioS = -0.95 + Math.sin(t * 5) * 0.22
+      v.braccioD = -0.85 - Math.sin(t * 5 + 1.3) * 0.22
+      v.avambraccioS = -0.55 + Math.sin(t * 4) * 0.15
+      v.avambraccioD = -0.6
+    } else if (o.stato === 'prende' || o.stato === 'posa') {
+      piega = campana(o.mossa)
+      v.busto = 0.75 * piega
+      v.testa = 0.3
+      v.cosciaS = v.cosciaD = -0.55 * piega
+      v.stincoS = v.stincoD = 1.05 * piega
+      giu = -0.2 * piega
+      v.braccioS = v.braccioD = -0.4 - 0.6 * piega
+      v.avambraccioS = v.avambraccioD = -0.7
+    } else {
+      // fermo: braccia giù, ogni tanto si asciuga la fronte
+      const a = campana(o.mossa)
+      v.busto = 0.02
+      v.braccioS = 0.04
+      v.avambraccioS = -0.15
+      v.braccioD = 0.04 - 2.5 * a
+      v.avambraccioD = -0.15 - 1.75 * a
+      v.testa = 0.05 - 0.15 * a
+    }
+  }
+  const morbido = 1 - Math.exp(-dt * 14)
+  for (const k of Object.keys(v)) P[k].rotation.x += (v[k] - P[k].rotation.x) * morbido
+  P.bacino.position.y += (o.altezza + giu - P.bacino.position.y) * morbido
+  void piega
+}
+
+function animaOperaio(o, dt) {
+  o.t += dt
+  pensa(o, dt)
+  posa(o, dt)
+}
+
+
+// ---------- furgone del cliente ----------
+// bx è il centro del posto numerato dove il camion si ferma (`POSTI` in esterno.js)
+const strada = percorsoCamion // le strade dei camion sono nell'esterno (`esterno.js`): 4 posti numerati dietro il marciapiede
+function creaFurgone(bay) {
+  const g = new T.Group()
+  g.add(Z.pezzi.furgone.clone())
+  const F = Z.misure.furgone
+  const ruote = []
+  for (const x of [-F.passo, F.passo]) {
+    for (const s of [-1, 1]) {
+      const sterzo = new T.Group()
+      sterzo.position.set(x, F.r, s * F.carreggiata)
+      const w = Z.pezzi['ruota-furgone'].clone()
+      if (s < 0) w.rotation.y = Math.PI
+      const gira = new T.Group().add(w)
+      sterzo.add(gira)
+      g.add(sterzo)
+      ruote.push({ sterzo, gira, davanti: x > 0, s })
+    }
+  }
+  g.position.set(0, -100, 0) // nasce fuori vista: la prima mossa lo mette sulla strada
+  const f = { g, ruote, bay, bx: POSTI[bay], fase: null, s: 0, curva: null, sterza: 0, prenota: 0, scaricato: false }
+  aggiungiTocco(g, 4.9, 2.2, 2.0, { tipo: 'consegne', f })
+  return f
+}
+function viaggio(f, nome, avanti, velocita) {
+  f.curva = new T.CatmullRomCurve3(strada(nome, f.bx).map(([x, y]) => V(x, y)), false, 'centripetal')
+  f.lungo = f.curva.getLength()
+  f.durata = f.lungo / (velocita * valCons('velocita')) + 1.2
+  f.t = 0
+  f.avanti = avanti
+  f.fase = nome
+  f.dir = null
+}
+let sinceFurgone = 0
+let ultimoPezzo = 0 // quando è arrivato l'ultimo pezzo sul bancale
+function muoviFurgone(dt) {
+  sinceFurgone += dt
+  // camion dei rifornimenti: parte subito appena ci sono ordini, senza pausa e senza contare nei camion che ritirano i pezzi
+  const attesaMat = G.ordini.length > 0 && !G.furgoni.some((f) => f.materiali && !f.scaricato)
+  if (attesaMat) {
+    const bayMat = [0, 1, 2, 3].find((b) => !G.furgoni.some((f) => f.bay === b))
+    if (bayMat != null) {
+      const f = creaFurgone(bayMat)
+      f.materiali = true
+      G.furgoni.push(f)
+      S.scena.add(f.g)
+      viaggio(f, 'arriva', true, CS.velocitaRifornimenti)
+    }
+  }
+  const posti = valCons('camion')
+  if (!attesaMat && G.furgoni.filter((f) => !f.materiali).length < posti && sinceFurgone > CS.pausa) {
+    const bay = [0, 1, 2, 3].slice(0, posti).find((b) => !G.furgoni.some((f) => f.bay === b))
+    const libere = G.pila.length - G.prenotati
+    // parte con il minimo di pezzi; se per attesaPezzi secondi non ne arrivano altri (scorte finite, operai occupati o assenti) basta anche 1 pezzo
+    const fermi = libere >= 1 && G.arrivano === 0 && (tut?.attivo() || Date.now() - ultimoPezzo > CS.attesaPezzi * 1000) // nel tutorial il camion parte subito col primo pezzo
+    if (bay != null && ((libere >= CS.partenzaMin && G.operai.length) || fermi)) {
+      const f = creaFurgone(bay)
+      f.prenota = Math.min(libere, valCons('grandi')); G.prenotati += f.prenota // i pezzi che questo camion porta via
+      G.furgoni.push(f)
+      S.scena.add(f.g)
+      viaggio(f, 'arriva', true, 9)
+      sinceFurgone = 0
+    }
+  }
+  for (const f of [...G.furgoni]) muoviUnFurgone(f, dt)
+}
+function muoviUnFurgone(f, dt) {
+  if (!f.curva) return
+  f.t = Math.min(f.durata, f.t + dt)
+  const q = piano(f.t / f.durata)
+  const p = f.curva.getPointAt(q)
+  const tan = f.curva.getTangentAt(q)
+  const dir = f.avanti ? tan : tan.clone().negate()
+  const prima = f.g.position.clone()
+  f.g.position.copy(p)
+  const ang = Math.atan2(-dir.z, dir.x)
+  const fatta = p.distanceTo(prima) * (f.avanti ? 1 : -1)
+  const cambio = f.dir === null ? 0 : Math.atan2(Math.sin(ang - f.dir), Math.cos(ang - f.dir))
+  const curv = Math.abs(fatta) > 1e-4 ? cambio / fatta : 0
+  f.sterza += (limita(Math.atan(curv * 2 * Z.misure.furgone.passo), -0.6, 0.6) - f.sterza) * Math.min(1, dt * 6)
+  f.dir = ang
+  f.g.rotation.y = ang
+  for (const r of f.ruote) {
+    r.gira.rotation.z -= fatta / Z.misure.furgone.r
+    if (r.davanti) r.sterzo.rotation.y = f.sterza
+  }
+  if (f.t < f.durata) return
+  f.curva = null
+  if (f.fase === 'arriva') viaggio(f, 'indietro', false, f.materiali ? CS.velocitaRifornimenti / 2 : 2.6)
+  else if (f.fase === 'indietro') (f.materiali ? scarica(f) : carica(f))
+  else {
+    if (!f.materiali) G.tot.camion = (G.tot.camion || 0) + 1
+    S.scena.remove(f.g)
+    for (let k = tocchi.length - 1; k >= 0; k--) if (tocchi[k].userData.f === f) tocchi.splice(k, 1)
+    G.furgoni.splice(G.furgoni.indexOf(f), 1)
+  }
+}
+// il camion lascia i materiali ordinati sul magazzino dello spiazzo
+async function scarica(f) {
+  f.scaricato = true
+  const ordini = G.ordini.splice(0)
+  const retro = f.g.localToWorld(new T.Vector3(-2.3, 1.0, 0))
+  const a = P3(portaMagazzino(), 0.6)
+  for (const o of ordini) {
+    const x = modelloMateriale(o.k)
+    await mov.vai(0.35 / valCons('velocita'), (q) => { x.position.lerpVectors(retro, a, q); x.position.y += Math.sin(q * Math.PI) * 0.7 })
+    S.scena.remove(x)
+    G.mat[o.k] = (G.mat[o.k] || 0) + o.n
+    rifaiMagazzino()
+    suona.posa()
+  }
+  salva()
+  viaggio(f, 'via', true, CS.velocitaRifornimenti)
+}
+async function carica(f) {
+  const carico = G.pila.splice(Math.max(0, G.pila.length - f.prenota)) // porta via le ultime pile
+  G.prenotati -= f.prenota
+  const n = carico.length
+  const retro = f.g.localToWorld(new T.Vector3(-2.3, 1.0, 0))
+  let incasso = 0
+  for (const p of carico.reverse()) {
+    const r = p.o
+    const da = r.position.clone()
+    await mov.vai(0.32 / valCons('velocita'), (q) => { r.position.lerpVectors(da, retro, q); r.position.y += Math.sin(q * Math.PI) * 0.7 })
+    S.scena.remove(r)
+    const v = K.valore(p)
+    incasso += Math.round(v * bonusCamion())
+    contaVenduto(p)
+    suona.posa()
+  }
+  G.soldi += incasso
+  G.venduto += n
+  guadagno(incasso)
+  conti(true)
+  suona.bene()
+  avviso(`${TX.venduto}: ${n}`)
+  viaggio(f, 'via', true, 8)
+}
+// ---------- cose da toccare: volumi invisibili ----------
+const tocchi = []
+const invisibile = new T.MeshBasicMaterial({ visible: false })
+function aggiungiTocco(padre, l, a, p, dati, x = 0, z = 0) {
+  const m = new T.Mesh(new T.BoxGeometry(l, a, p), invisibile)
+  m.position.set(x, a / 2, z)
+  m.userData = dati
+  padre.add(m)
+  tocchi.push(m)
+  return m
+}
+function volumeFisso(pos, l, a, p, dati) {
+  const g = new T.Group()
+  g.position.copy(pos)
+  S.scena.add(g)
+  aggiungiTocco(g, l, a, p, dati)
+  return g
+}
+
+function tocca(x, y) {
+  sveglia()
+  const r = raggio(x, y)
+  const h = r.intersectObjects(tocchi).find((k) => k.object.userData.tipo !== 'spiazzo')
+  const d = h?.object.userData
+  // macchinario sollevato: si posa solo con Conferma
+  if (G.su) return
+  if (!d) return
+  if (G.nastroModo && d.tipo !== 'nastro') return
+  // inizio guidato: prima l'ufficio (smontagomme), poi il macchinario (operaio); il resto non risponde
+  if (tut && !tut.puoTocco(d)) return
+  suona.tac()
+  if (d.tipo === 'macchina') (d.m.nome === 'ufficio' ? SC.ufficio() : d.m.nome === 'magazzino' ? SC.magazzino() : SC.macchina(d.m, tut?.scheda()))
+  else if (d.tipo === 'nastro') schedaNastro(d.n)
+  else if (d.tipo === 'operaio') SC.macchina(d.o.m, 'migliora')
+  else if (d.tipo === 'bacheca') { bacheca3d?.tocca(); SC.bacheca(); tut?.segna('bacheca') }
+  else if (d.tipo === 'consegne') { SC.consegne(); tut?.segna('consegne') }
+  else if (d.tipo === 'terreno') SC.terreno(d.id)
+}
+function raggio(x, y) {
+  const r = new T.Raycaster()
+  r.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), S.camera)
+  return r
+}
+// in modalità nastro: il dito su un quadretto di un rullo già disegnato (da lì parte un ramo)
+function ramoSotto(x, y) {
+  const p = sulPavimento(x, y)
+  if (!p) return null
+  const [i, j] = cellaDi(p)
+  const n = nastroDiCella(i, j)
+  if (!n) return null
+  const k = n.celle.findIndex(([a, b]) => a === i && b === j)
+  return k >= 0 ? { n, k } : null
+}
+// in modalità nastro: il dito sul tavolino d'uscita (o sulla fila davanti) o sulla casella gialla di partenza
+function partenzaSotto(x, y) {
+  const p = sulPavimento(x, y)
+  if (!p) return null
+  const [i, j] = cellaDi(p)
+  for (const m of lavorano()) {
+    if (m.su) continue
+    if (m.celle.some(([a, b]) => a === i && b === j)) return { m }
+    if (dentro(i, j) && occ[chiave(i, j)] === 0 && attacco(m, i, j, 'uscita') != null) return { m, cella: [i, j] }
+  }
+  const g = ED.magazzino
+  if (g && !g.su) {
+    if (g.celle.some(([a, b]) => a === i && b === j)) return { m: g }
+    if (dentro(i, j) && occ[chiave(i, j)] === 0 && attaccoLibero(g, i, j) != null) return { m: g, cella: [i, j] }
+  }
+  return null
+}
+function macchinaSotto(x, y) {
+  const h = raggio(x, y).intersectObjects(tocchi).find((k) => k.object.userData.tipo === 'macchina' && !(G.nastroModo && k.object.userData.m.edificio && k.object.userData.m.nome !== 'magazzino'))
+  return h ? h.object.userData.m : null
+}
+const sulPavimento = (x, y) => { const v = S.sulPiano(x, y, 'y', 0); return v ? piano2d(v) : null }
+
+// ---------- salvataggio sul telefono e guadagno a gioco chiuso ----------
+const pz = (p) => ({ stadio: p.stadio, tipo: p.tipo, inCasa: p.inCasa, stelle: p.stelle, verniciato: p.verniciato, modello: p.modello, aMano: p.aMano, via: p.via })
+function statoDaSalvare() {
+  // soldi al secondo degli ultimi minuti di gioco (per il guadagno a gioco chiuso)
+  const ora = Date.now()
+  G.storia = G.storia.filter(([t]) => ora - t < C.offline.finestra * 1000)
+  if (G.storia.length >= 3) {
+    const tempo = Math.max(60, (ora - G.storia[0][0]) / 1000)
+    G.alSecondo = G.storia.reduce((a, [, x]) => a + x, 0) / tempo
+  }
+  const soldi = G.soldi + (G.su?.nuovo ? G.su.prezzo : 0)
+  const macchine = G.macchine.filter((m) => !(G.su?.nuovo && G.su.m === m)).map((m) => {
+    const prima = G.su && !G.su.nuovo && G.su.m === m ? G.su.prima : m
+    const uscita = [...m.uscita, ...nastri.filter((n) => n.da === m && !n.mat).flatMap((n) => n.pezzi.map((x) => x.p))]
+    if (m.operaio?.porta && !m.operaio.porta.materiale) uscita.unshift(m.operaio.porta)
+    return { id: m.id, nome: m.nome, ancora: prima.ancora, giro: prima.giro, angolo: prima.angolo, tav: prima.tav, livello: m.livello, fatti: m.fatti,
+      mat: m.mat, modello: m.modello, operaio: m.operaio ? { livello: m.operaio.livello } : null, entrata: m.entrata.map(pz), uscita: uscita.slice(0, C.attesa + 4).map(pz) }
+  })
+  // i materiali sui rulli contano come scorta
+  const mat = { ...G.mat }
+  for (const n of nastri) if (n.mat) for (const x of n.pezzi) mat[x.p.k] = (mat[x.p.k] || 0) + 1
+  return { v: N.versioneSalvataggio, quando: ora, soldi, gemme: G.gemme, terreni: G.terreni, ob: G.ob, sf: G.sf, punti: G.punti, mat, ordini: G.ordini, scorta: G.scorta, venduto: G.venduto,
+    guida: G.guida, tut: G.tut, tutN: G.tutN, tutNFatto: G.tutNFatto, rifaiMini: G.rifaiMini, tutFlag: G.tutFlag, tutFatto: G.tutFatto, quant: G.quant, alSecondo: G.alSecondo, consegne: G.consegne, tot: G.tot, storia: G.storia, speciali: G.speciali, inCorso: G.inCorso, prossimoSpeciale: G.prossimoSpeciale, pila: G.pila.map(pz), macchine,
+    nastri: G.su && !G.su.nuovo ? [] : nastri.map((n) => ({ id: n.id, padre: n.padre?.id || 0, fonde: n.fondeIn?.id || 0, k: n.k || 0, da: n.da.id, a: n.a === SPIAZZO ? 0 : n.a.id, celle: n.celle, fine: n.fine, colDa: n.colDa })) }
+}
+function creaEdifici() {
+  for (const nome of Object.keys(C.edifici)) {
+    if (ED[nome]) continue
+    nuovaMacchina(nome, { id: ++ultimoId, ancora: [0, 0], giro: 0, angolo: 0, livello: 1, fatti: 0, tav: { entrata: null, uscita: null }, mat: {} })
+    const m = ED[nome]
+    m.su = true
+    occupa()
+    const [x, y] = C.edifici[nome].posto
+    vicinoA(m, { x, y })
+    m.su = false
+    occupa()
+    aggiornaMacchina(m, true)
+  }
+}
+let SC = null
+let OB = null
+let bacheca3d = null
+let terreni = null
+let gBacheca = null
+let zBacheca = null
+// dopo ogni cambio dei terreni: pezzi del capannone, bacheca e righe del pavimento
+function applicaTerreni() {
+  terreni.applica()
+  const dy = G.terreni.nord ? Z.misure.ext : 0
+  gBacheca.position.z = zBacheca[0] - dy
+  bacheca3d.gruppo.position.z = zBacheca[1] - dy
+  linee.geometry.dispose()
+  linee.geometry = lineeGriglia()
+}
+function compraTerreno(id) {
+  const t = C.terreno[id]
+  if (G.terreni[id] || !sbloccato(t.livello) || G.soldi < t.prezzo) return false
+  G.soldi -= t.prezzo
+  G.terreni[id] = true
+  preparaGriglia()
+  occupa()
+  applicaTerreni()
+  aggiornaSegni()
+  conti(true)
+  suona.bene()
+  avviso(TX.terreni.ok)
+  salva()
+  return true
+}
+let caricato = false
+function salva() { if (caricato) scrivi(statoDaSalvare()) }
+function ripristina(st) {
+  G.terreni = { nord: !!st.terreni?.nord, est: !!st.terreni?.est }
+  preparaGriglia()
+  applicaTerreni()
+  Object.assign(G, { soldi: st.soldi, gemme: st.gemme || 0, ob: st.ob || {}, sf: st.sf || {}, punti: st.punti || 0, mat: st.mat || {}, ordini: st.ordini || [], scorta: st.scorta || 0, venduto: st.venduto || 0,
+    guida: st.guida ?? 0, tut: st.tut ?? ((st.guida ?? 0) >= 3 ? 99 : 0), tutN: st.tutN || 0, rifaiMini: !!st.rifaiMini, tutNFatto: st.tutNFatto ?? !!st.nastri?.length, tutFlag: st.tutFlag || {}, tutFatto: st.tutFatto ?? (st.guida ?? 0) >= 3, quant: [1, 10, 100].includes(st.quant) ? st.quant : 1, alSecondo: st.alSecondo || 0, consegne: { ...G.consegne, ...(st.consegne || {}) }, tot: st.tot || G.tot, storia: st.storia || [], speciali: st.speciali || (st.speciale ? [{ ...st.speciale, id: 1, accettato: false, incasso: 0 }] : []), inCorso: st.inCorso || 0, prossimoSpeciale: st.prossimoSpeciale || 0 })
+  const perId = new Map()
+  for (const d of st.macchine || []) {
+    if (!C.macchine[d.nome] && !C.edifici[d.nome]) continue
+    const m = nuovaMacchina(d.nome, d)
+    perId.set(d.id, m)
+    for (const chi of ['entrata', 'uscita']) {
+      for (const p of d[chi] || []) { const x = { ...p }; x.o = modelloPezzo(x); m[chi].push(x) }
+      rifaiPila(m, chi)
+    }
+    if (d.operaio) {
+      assumi(m, true)
+      m.operaio.livello = d.operaio.livello
+    }
+  }
+  creaEdifici()
+  const nuovi = new Map() // nastri salvati (id vecchio) → nastri rifatti, per i rami
+  for (const n of st.nastri || []) {
+    const da = perId.get(n.da)
+    const a = n.a ? perId.get(n.a) : SPIAZZO
+    if (!da || !a) { G.scorta += n.celle.length; continue }
+    const padre = n.padre ? nuovi.get(n.padre) : null
+    if (n.padre && !padre) { G.scorta += n.celle.length; continue }
+    const b = n.fonde ? nuovi.get(n.fonde) : null
+    const kf = b ? b.celle.findIndex(([x, y]) => x === n.fine.cellaB?.[0] && y === n.fine.cellaB?.[1]) : -1
+    if (n.fonde && kf < 0) { G.scorta += n.celle.length; continue }
+    const fatto = creaNastro(da, b ? { d: b.a, fonde: b, kf } : a === SPIAZZO ? { d: SPIAZZO, cella: n.fine.cella } : { d: a, col: n.fine.col }, n.celle, true, n.colDa, padre, n.k || 0)
+    if (n.id) nuovi.set(n.id, fatto)
+  }
+  for (const p of st.pila || []) { const x = { ...p }; x.o = modelloPezzo(x); x.o.position.copy(PILA_BANCALE(G.pila.length)); G.pila.push(x) }
+  rifaiMagazzino()
+  occupa()
+  // a gioco chiuso si guadagna una parte di quello che si faceva giocando
+  const via = Math.max(0, (Date.now() - st.quando) / 1000)
+  const extra = Math.floor(G.alSecondo * via * C.offline.parte)
+  if (via > C.offline.minimo && extra > 0) {
+    // Ritira dà il guadagno; di fianco c'è sempre il video per averlo doppio. Se si chiude senza scegliere, si ritira il normale.
+    let preso = false
+    const dai = (n) => { if (preso) return; preso = true; G.soldi += n; conti(true); salva() }
+    FIN.apri({
+      titolo: TX.mentreVia,
+      schede: [{ id: 'u', nome: TX.mentreVia, html: () => `<div class="grande">${MONETA}<b>${corto(extra)}</b></div><div class="tasti">${tasto('ritira', TX.bacheca.ritira)}<button class="tasto forte" data-az="video">${ICONA_VIDEO}x2</button></div>` }],
+      az: {
+        ritira() { dai(extra); chiudi() },
+        async video() { if (preso || !(await mostraPremio('doppio'))) return; dai(extra * 2); avviso(TX.bacheca.doppioOk); chiudi() }
+      },
+      allaChiusura: () => dai(extra)
+    })
+  }
+}
+
+// ---------- la mano che guida i primi passi ----------
+function percorsoMano() {
+  if ($('#scheda').classList.contains('si')) return null
+  const fermo = (p) => [p, p]
+  if (G.su) { const p = G.su.m.g.position.clone().setY(0.8); return [p, p.clone().add(new T.Vector3(1.6, 0, 0))] }
+  if (G.nastroModo && !G.disegno) {
+    const m = lavorano().find((x) => !x.su && !x.nastro && x.tav.uscita != null)
+    if (!m) return null
+    const t = P3(posTavolo(m, 'uscita'), 0.9)
+    for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) if (occ[chiave(i, j)] === 0 && attacco(m, i, j, 'uscita') === m.tav.uscita) return [t, P3(centroCella(i, j), 0.9)]
+    return null
+  }
+  const mira = tut?.passo()?.mira.mondo
+  if (mira) {
+    const mac = lavorano()[0]
+    const M = Z.misure
+    if (mira === 'vista') { const g = S.meta.guarda; return [g.clone().add(new T.Vector3(2.5, 0, 0)), g.clone().add(new T.Vector3(-2.5, 0, 0))] }
+    if (mira === 'ufficio') return fermo(ED.ufficio.g.position.clone().setY(1.2))
+    if (mira === 'macchina') return mac ? fermo(mac.g.position.clone().setY(1.0)) : null
+    if (mira === 'magazzino') return fermo(P3(portaMagazzino(), 1.0))
+    if (mira === 'spiazzo') return fermo(V((M.spiazzo[0] + M.spiazzo[2]) / 2, (M.spiazzo[1] + M.spiazzo[3]) / 2, 0.5))
+    if (mira === 'bacheca') return fermo(V(M.bacheca[0], M.bacheca[1] - 0.3, M.bacheca[2]))
+  }
+  // senza materiali la manina indica il magazzino, dove si ordinano
+  if (G.guida >= 2 && !G.ordini.length && !Object.values(G.mat).some((n) => n > 0) && !lavorano().some((m) => Object.values(m.mat).some((n) => n > 0))) return fermo(P3(portaMagazzino(), 1.0))
+  return null
+}
+
+// ---------- tocchi: un dito sposta la vista, due dita avvicinano; tieni premuto un macchinario per spostarlo; ----------
+// ---------- in modalità nastro si disegna partendo da un macchinario ----------
+function dita() {
+  const tela = $('#tela')
+  const su = new Map()
+  let inizio = null
+  let distanza = 0
+  let angolo = 0
+  let mezzo = 0
+  const apertura = () => { const [a, b] = [...su.values()]; return Math.hypot(a.x - b.x, a.y - b.y) }
+  const verso = () => { const [a, b] = [...su.values()]; return Math.atan2(b.y - a.y, b.x - a.x) }
+  const altezza = () => { const [a, b] = [...su.values()]; return (a.y + b.y) / 2 }
+  tela.addEventListener('pointerdown', (e) => {
+    tela.setPointerCapture(e.pointerId)
+    su.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    mano.tocco()
+    if (su.size === 1) {
+      inizio = { x: e.clientX, y: e.clientY, t: performance.now(), mosso: false, cosa: null, tieni: 0 }
+      const m = macchinaSotto(e.clientX, e.clientY)
+      if (G.su) {
+        if (m === G.su.m || G.su.m.celle.some(([i, j]) => { const p = sulPavimento(e.clientX, e.clientY); if (!p) return false; const [a, b] = cellaDi(p); return a === i && b === j })) inizio.cosa = 'trascina'
+      } else if (G.nastroModo && !m && ramoSotto(e.clientX, e.clientY)) {
+        const { n, k } = ramoSotto(e.clientX, e.clientY)
+        if (iniziaRamo(n, k)) inizio.cosa = 'disegno'
+      } else if (G.nastroModo && (m || partenzaSotto(e.clientX, e.clientY))) {
+        const p = partenzaSotto(e.clientX, e.clientY)
+        inizio.cosa = 'disegno'
+        iniziaDisegno(m || p.m)
+        if (p?.cella) disegnaVerso(centroCella(...p.cella))
+      } else if (m && (!tut || tut.puoTieni())) {
+        const qui = inizio
+        qui.tieni = setTimeout(() => { if (inizio === qui && !qui.mosso && su.size === 1) { qui.cosa = 'trascina'; solleva(m); aggiornaSegni() } }, C.tieni * 1000)
+      }
+    }
+    if (su.size === 2) {
+      distanza = apertura()
+      angolo = verso()
+      mezzo = altezza()
+      if (inizio) {
+        inizio.mosso = true
+        clearTimeout(inizio.tieni)
+        if (inizio.cosa === 'disegno') finisciDisegno()
+        inizio.cosa = null
+      }
+    }
+  })
+  tela.addEventListener('pointermove', (e) => {
+    const d = su.get(e.pointerId)
+    if (!d) return
+    if (su.size === 1 && inizio) {
+      if (Math.hypot(e.clientX - inizio.x, e.clientY - inizio.y) > 12) { inizio.mosso = true; clearTimeout(inizio.tieni) }
+      const p = sulPavimento(e.clientX, e.clientY)
+      if (inizio.cosa === 'disegno') { if (p) disegnaVerso(p) } else if (inizio.cosa === 'trascina') {
+        if (p && inizio.mosso) { trascina(G.su.m, p); aggiornaSegni() }
+      } else if (inizio.mosso) {
+        const a = S.sulPiano(d.x, d.y, 'y', 0)
+        const b = S.sulPiano(e.clientX, e.clientY, 'y', 0)
+        if (a && b) {
+          const g = S.meta.guarda
+          g.x = limita(g.x + a.x - b.x, -10, 12 + (G.terreni.est ? Z.misure.ext : 0))
+          g.z = limita(g.z + a.z - b.z, -14 - (G.terreni.nord ? Z.misure.ext : 0), 14)
+          S.vista.guarda.x += g.x - S.vista.guarda.x
+          S.vista.guarda.z += g.z - S.vista.guarda.z
+          tut?.segna('vista')
+        }
+      }
+    }
+    d.x = e.clientX
+    d.y = e.clientY
+    if (su.size === 2) {
+      const ora = apertura()
+      S.giro.zoom = limita((S.giro.zoom * distanza) / ora, C.zoom[0], C.zoom[1])
+      tut?.segna('vista')
+      distanza = ora
+      // girando le due dita la vista gira intorno all'officina; spostandole su o giù si inclina
+      const a = verso()
+      S.giro.lato += (Math.atan2(Math.sin(a - angolo), Math.cos(a - angolo)) * 180) / Math.PI
+      angolo = a
+      const h = altezza()
+      S.giro.su = limita(S.giro.su + (h - mezzo) * 0.25, C.inclina[0], C.inclina[1])
+      mezzo = h
+    }
+  })
+  const via = (e) => {
+    if (!su.delete(e.pointerId)) return
+    if (!su.size) mano.lascia(false)
+    if (inizio) clearTimeout(inizio.tieni)
+    if (inizio && !su.size) {
+      if (inizio.cosa === 'disegno') {
+        const vuoto = G.disegno?.padre && !G.disegno.celle.length
+        finisciDisegno()
+        if (vuoto && !inizio.mosso) tocca(e.clientX, e.clientY) // un tocco sul rullo apre la sua scheda
+      } else if (!inizio.cosa && !inizio.mosso && performance.now() - inizio.t < 500) tocca(e.clientX, e.clientY)
+      inizio = null
+    }
+  }
+  tela.addEventListener('pointerup', via)
+  tela.addEventListener('pointercancel', via)
+}
+
+// ---------- tutto insieme ----------
+// barra in basso mentre si sposta un macchinario: Annulla, Gira, Conferma (nascosto se il posto è rosso)
+function aggiornaPosa() {
+  $('#posa').classList.toggle('si', !!G.su)
+  if (G.su) $('#conferma').classList.toggle('via', !valida(G.su.m))
+}
+let tempo = 0
+function ogniFotogramma(dt) {
+  tempo += dt
+  mov.passo(dt)
+  muoviNastri(dt)
+  for (const o of G.operai) animaOperaio(o, dt)
+  bacheca3d?.anima(dt, tempo)
+  terreni?.anima(S.camera)
+  muoviFurgone(dt)
+  apriPosti(valCons('camion'))
+  muoviEsterno(dt)
+  // i macchinari girano morbidi verso il loro angolo
+  for (const m of G.macchine) {
+    m.perno.rotation.y += (m.angolo - m.perno.rotation.y) * Math.min(1, dt * 12)
+    if (m.ram) { // il pressore scende e risale mentre l'operaio lavora, poi torna su
+      const giu = m.operaio?.stato === 'lavora' ? 0.5 - 0.5 * Math.cos((tempo * 2 * Math.PI) / C.pressa.periodo) : 0
+      m.ram.position.y += (-C.pressa.corsa * giu - m.ram.position.y) * Math.min(1, dt * 10)
+    }
+  }
+  aggiornaPosa()
+  if (G.nastroModo && !G.disegno) { const q = 0.5 + 0.5 * Math.sin(tempo * C.pulsa * 2 * Math.PI); segni.material.color.setScalar(0.82 + 0.18 * q) } else segni.material.color.setScalar(1)
+  mano.passo(dt, percorsoMano())
+}
+
+try {
+  S = creaScena($('#tela'), { vicino: 0.5, lontano: 300 })
+  S.lampada.intensity = 0
+  S.r.toneMappingExposure = C.esposizione
+  S.lampada.castShadow = false
+  S.r.shadowMap.type = T.PCFShadowMap
+  const fondo = new T.Color(0xb9b2a6)
+  S.scena.background = fondo
+  S.scena.fog = new T.Fog(fondo, 170, 400)
+  Z = await S.caricaZona((q) => { $('#velo .barra i').style.transform = `scaleX(${q})` })
+  // sole dal vivo: ombre di tutto quello che si muove
+  const sole = new T.DirectionalLight(0xfff1dc, Z.misure.sole.forza)
+  sole.position.fromArray(Z.misure.sole.verso).multiplyScalar(45)
+  sole.castShadow = true
+  sole.shadow.mapSize.set(C.sole.mappa, C.sole.mappa)
+  const ca = sole.shadow.camera
+  ca.left = ca.bottom = -C.sole.lato
+  ca.right = ca.top = C.sole.lato
+  ca.near = 5
+  ca.far = 95
+  sole.shadow.bias = -0.0004
+  sole.shadow.normalBias = 0.03
+  S.scena.add(sole, sole.target)
+  creaEsterno(S, Z, 1)
+  preparaGriglia()
+  occupa()
+  creaSegni()
+  const M = Z.misure
+  gBacheca = volumeFisso(V(M.bacheca[0], M.bacheca[1] - 0.4, M.bacheca[2] - 1.45), 5, 2.9, 0.8, { tipo: 'bacheca' })
+  bacheca3d = creaBacheca({ scena: S.scena, V, bacheca: M.bacheca, quanti: C.speciali.massimo, scala: C.bacheca.scala })
+  zBacheca = [gBacheca.position.z, bacheca3d.gruppo.position.z]
+  terreni = creaTerreni({ scena: S.scena, V, Z, C, G, TX, corto, livello: livelloOra, volumeFisso, tocchi })
+  volumeFisso(V((M.spiazzo[0] + M.spiazzo[2]) / 2, (M.spiazzo[1] + M.spiazzo[3]) / 2), M.spiazzo[2] - M.spiazzo[0], 0.4, M.spiazzo[3] - M.spiazzo[1], { tipo: 'consegne' })
+  mano = creaMano($('#mano'), S)
+  S.inquadra(C.vista, true)
+  dita()
+  // le barre in basso restano sopra la barra del browser del telefono: si alzano di quanto la pagina esce dalla parte visibile
+  const vv = window.visualViewport
+  const alzaBarre = () => { const giu = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0; document.documentElement.style.setProperty('--giu', `${Math.round(giu)}px`) }
+  if (vv) { vv.addEventListener('resize', alzaBarre); vv.addEventListener('scroll', alzaBarre) }
+  addEventListener('resize', alzaBarre)
+  alzaBarre()
+  azzeraORipristina(N.azzeraVersione)
+  const salvato = leggi()
+  if (salvato) ripristina(salvato); else creaEdifici()
+  rifaiMagazzino()
+  applicaTerreni()
+  terreni.aggiorna()
+  apriPosti(valCons('camion'), true)
+  // per provare: aprire il gioco con ?livello=3 porta la fabbrica a quel livello, con soldi e materiali
+  const salto = Number(new URLSearchParams(location.search).get('livello'))
+  if (salto > 0) {
+    G.punti = Math.max(G.punti, C.livelli[Math.min(salto, C.livelli.length) - 1])
+    G.soldi = Math.max(G.soldi, 50000)
+    for (const [k, m] of Object.entries(C.materiali)) if (salto >= m.livello) G.mat[k] = Math.max(G.mat[k] || 0, 20)
+    conti()
+    rifaiMagazzino()
+    history.replaceState(null, '', location.pathname)
+  }
+  OB = creaObiettivi({ C, G, livello: livelloOra, lavorano })
+  tut = creaTutorial({ G, C, TX, lavorano, avviso, suona, salva, conti, livello: livelloOra })
+  SC = creaSchermate({ segna: (k) => tut?.segna(k), tutAttivo: () => !!tut?.attivo(), tutRiavvia: () => tut.riavvia(), suoniAccesi, cambiaSuoni, vibraAccesa, cambiaVibra, azzera, C, K, G, TX, FIN, OB, mostraPremio, compra, conti, aggiornaBacheca, moneta: MONETA, corto, tasto, puoiAMano, entraAMano, sbloccato, paga, salva, assumi, modoNastro, solleva, aggiornaSegni, ED,
+    livelloMag, tipiMag, cambiaModello, compraTerreno, suona, accettaOrdine, continuaOrdine, pagaOrdine, valoreSpeciale: (p) => Math.round(K.valore(p) * C.speciali.paga * bonusCamion()), valorePrevisto, stradaOrdine, iconaOrdine, avviso, nuovaMacchina, materialiPer, iconaRuota })
+  caricato = true
+  tut.aggiorna()
+  tut.mostra()
+  setInterval(() => tut.aggiorna(), 500)
+  pezzoAMano()
+  mostraLivello()
+  $('#livello').onclick = () => { sveglia(); if (G.guida < 3) return; suona.tac(); SC.fabbrica() }
+  segnaSpeciale()
+  setInterval(() => { controllaSpeciale(); salva() }, 10000)
+  setInterval(mostraAiuto, 2000)
+  aggiornaBacheca()
+  setInterval(aggiornaBacheca, 1500)
+  setInterval(() => terreni.aggiorna(), 1500)
+  $('#cgemme').onclick = () => { sveglia(); if (G.guida < 3) return; suona.tac(); SC.gemme() }
+  $('#csoldi').onclick = () => { sveglia(); if (G.guida < 3) return; suona.tac(); SC.cambio() }
+  $('#aiuto').onclick = async () => {
+    sveglia(); suona.tac()
+    if (!(await mostraPremio('soldi'))) return
+    G.soldi += C.aiuto.premio
+    conti(true); suona.bene(); avviso(`${TX.aiutoVideo}: +${C.aiuto.premio}`); mostraAiuto(); salva()
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) salva() })
+  conti()
+  aggiornaBarra()
+  $('#fine-nastro').onclick = () => { sveglia(); suona.tac(); modoNastro(false) }
+  $('#gira').onclick = () => { sveglia(); if (G.su) { gira(G.su.m); aggiornaSegni() } }
+  $('#conferma').onclick = () => { sveglia(); if (G.su) { posaMacchina(); aggiornaSegni() } }
+  $('#annulla').onclick = () => { sveglia(); suona.tac(); if (G.su) { annullaMacchina(); aggiornaSegni() } }
+  for (const [k, t] of Object.entries({ annulla: TX.annulla, gira: TX.gira, conferma: TX.conferma })) $('#' + k).setAttribute('aria-label', t)
+  $('#conferma b').textContent = TX.conferma
+  $('#impost').onclick = () => { sveglia(); suona.tac(); SC.impostazioni() }
+  S.avvia(ogniFotogramma)
+  requestAnimationFrame(() => $('#velo').classList.add('via'))
+} catch (e) {
+  console.error(e)
+  $('#velo').insertAdjacentHTML('beforeend', `<p>${TESTI.errore3d}</p>`)
+}
