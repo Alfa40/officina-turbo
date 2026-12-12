@@ -1095,6 +1095,18 @@
     "bacheca": {
       "scala": 2
     },
+    "suggerimenti": [
+      { "id": "pressa", "tipo": "macchina", "cosa": "pressa", "livello": 2 },
+      { "id": "saldatrice", "tipo": "macchina", "cosa": "saldatrice", "livello": 2 },
+      { "id": "lamiera", "tipo": "materiale", "cosa": "lamiera", "livello": 2 },
+      { "id": "fuoristrada", "tipo": "ruota", "cosa": "fuoristrada", "livello": 3 },
+      { "id": "verniciatura", "tipo": "macchina", "cosa": "verniciatura", "livello": 4 },
+      { "id": "vernice", "tipo": "materiale", "cosa": "vernice", "livello": 4 },
+      { "id": "imballo", "tipo": "macchina", "cosa": "imballo", "livello": 5 },
+      { "id": "forno", "tipo": "macchina", "cosa": "forno", "livello": 6 },
+      { "id": "tornio", "tipo": "macchina", "cosa": "tornio", "livello": 6 },
+      { "id": "lingotto", "tipo": "materiale", "cosa": "lingotto", "livello": 6 }
+    ],
     "tutorial": {
       "premio": {
         "cerchio": 20,

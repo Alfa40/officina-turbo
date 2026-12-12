@@ -27,7 +27,7 @@ const C = N.capannone
 const K = creaCatena(C)
 const V = (x, y, z = 0) => new T.Vector3(x, z, -y) // dal disegno di Blender (y verso il fondo) alla scena
 const lavorano = () => G.macchine.filter((m) => !m.edificio)
-const G = { soldi: C.soldi, gemme: 0, terreni: { nord: false, est: false }, ob: {}, sf: {}, punti: 0, speciali: [], inCorso: 0, prossimoSpeciale: 0, mat: { ...C.scorteIniziali }, ordini: [], storia: [], tot: { fatti: 0, venduti: 0, ruote: {}, stelle: {} }, alSecondo: 0, macchine: [], operai: [], pila: [], venduto: 0, furgoni: [], prenotati: 0, consegne: { spazio: 1, velocita: 1, camion: 1, grandi: 1 }, guida: 0, tut: 0, tutN: 0, tutNFatto: false, rifaiMini: false, tutFlag: {}, tutFatto: false, quant: 1, arrivano: 0, su: null, nastroModo: false, disegno: null, scorta: 0 }
+const G = { soldi: C.soldi, gemme: 0, terreni: { nord: false, est: false }, ob: {}, sf: {}, punti: 0, speciali: [], inCorso: 0, prossimoSpeciale: 0, mat: { ...C.scorteIniziali }, ordini: [], storia: [], tot: { fatti: 0, venduti: 0, ruote: {}, stelle: {} }, alSecondo: 0, macchine: [], operai: [], pila: [], venduto: 0, furgoni: [], prenotati: 0, consegne: { spazio: 1, velocita: 1, camion: 1, grandi: 1 }, guida: 0, tut: 0, tutN: 0, tutNFatto: false, tutO: 0, tutOFatto: false, sug: null, rifaiMini: false, tutFlag: {}, tutFatto: false, quant: 1, arrivano: 0, su: null, nastroModo: false, disegno: null, scorta: 0 }
 let S, Z, mano
 // consegne: ogni voce ha dei livelli (valori e prezzi in dati.json → consegne)
 const CS = C.consegne
@@ -123,11 +123,13 @@ function controllaSpeciale() {
   G.speciali = G.speciali.filter((o) => o.accettato || ora <= o.scade) // quelli non accettati scadono, quello accettato resta
   if (G.speciali.length !== prima) { segnaSpeciale(); aggiornaBacheca() }
   if (G.speciali.length >= O.massimo || livelloOra() < O.livello) return
-  if (!G.prossimoSpeciale) G.prossimoSpeciale = ora + O.ogni * 1000
+  if (!G.prossimoSpeciale) G.prossimoSpeciale = ora // il primo ordine arriva appena si raggiunge il livello, poi uno ogni O.ogni secondi
   if (ora < G.prossimoSpeciale) return
   const modelli = Object.keys(C.ruote).filter((k) => sbloccato(C.ruote[k].livello))
-  // si sceglie a caso tra i prodotti la cui strada è tutta sbloccata dal livello (i lunghi solo se c'è tutta la strada)
-  const tipi = Object.entries(O.tipi).filter(([, t]) => t.strada.every((x) => sbloccato(C.macchine[x].livello)))
+  // si sceglie a caso tra i prodotti la cui strada è tutta sbloccata dal livello (i lunghi solo se c'è tutta la strada); il primo (col tutorial) è sempre la ruota
+  const possibili = Object.entries(O.tipi).filter(([, t]) => t.strada.every((x) => sbloccato(C.macchine[x].livello)))
+  const soloRuota = !G.tutOFatto ? possibili.filter(([k]) => k === 'ruota') : []
+  const tipi = soloRuota.length ? soloRuota : possibili
   let sorte = Math.random() * tipi.reduce((a, [, t]) => a + t.peso, 0)
   const [tipo, t] = tipi.find(([, x]) => (sorte -= x.peso) < 0) || tipi[0]
   const [da, a] = t.quanti || O.quanti
@@ -151,6 +153,7 @@ function accettaOrdine(id) {
   G.inCorso = o.id
   segnaSpeciale()
   aggiornaBacheca()
+  tut?.segna('ordineAccettato')
   salva()
   FIN.chiudi()
   continuaOrdine()
@@ -1916,10 +1919,10 @@ function tocca(x, y) {
   // inizio guidato: prima l'ufficio (smontagomme), poi il macchinario (operaio); il resto non risponde
   if (tut && !tut.puoTocco(d)) return
   suona.tac()
-  if (d.tipo === 'macchina') (d.m.nome === 'ufficio' ? SC.ufficio() : d.m.nome === 'magazzino' ? SC.magazzino() : SC.macchina(d.m, tut?.scheda()))
+  if (d.tipo === 'macchina') (d.m.nome === 'ufficio' ? SC.ufficio() : d.m.nome === 'magazzino' ? SC.magazzino() : SC.macchina(d.m, tut?.scheda(d.m)))
   else if (d.tipo === 'nastro') schedaNastro(d.n)
   else if (d.tipo === 'operaio') SC.macchina(d.o.m, 'migliora')
-  else if (d.tipo === 'bacheca') { bacheca3d?.tocca(); SC.bacheca(); tut?.segna('bacheca') }
+  else if (d.tipo === 'bacheca') { bacheca3d?.tocca(); SC.bacheca(); tut?.segna('bacheca'); tut?.segna('ordiniBacheca') }
   else if (d.tipo === 'consegne') { SC.consegne(); tut?.segna('consegne') }
   else if (d.tipo === 'terreno') SC.terreno(d.id)
 }
@@ -1983,7 +1986,7 @@ function statoDaSalvare() {
   const mat = { ...G.mat }
   for (const n of nastri) if (n.mat) for (const x of n.pezzi) mat[x.p.k] = (mat[x.p.k] || 0) + 1
   return { v: N.versioneSalvataggio, quando: ora, soldi, gemme: G.gemme, terreni: G.terreni, ob: G.ob, sf: G.sf, punti: G.punti, mat, ordini: G.ordini, scorta: G.scorta, venduto: G.venduto,
-    guida: G.guida, tut: G.tut, tutN: G.tutN, tutNFatto: G.tutNFatto, rifaiMini: G.rifaiMini, tutFlag: G.tutFlag, tutFatto: G.tutFatto, quant: G.quant, alSecondo: G.alSecondo, consegne: G.consegne, tot: G.tot, storia: G.storia, speciali: G.speciali, inCorso: G.inCorso, prossimoSpeciale: G.prossimoSpeciale, pila: G.pila.map(pz), macchine,
+    guida: G.guida, tut: G.tut, tutN: G.tutN, tutNFatto: G.tutNFatto, tutO: G.tutO, tutOFatto: G.tutOFatto, sug: G.sug, rifaiMini: G.rifaiMini, tutFlag: G.tutFlag, tutFatto: G.tutFatto, quant: G.quant, alSecondo: G.alSecondo, consegne: G.consegne, tot: G.tot, storia: G.storia, speciali: G.speciali, inCorso: G.inCorso, prossimoSpeciale: G.prossimoSpeciale, pila: G.pila.map(pz), macchine,
     nastri: G.su && !G.su.nuovo ? [] : nastri.map((n) => ({ id: n.id, padre: n.padre?.id || 0, fonde: n.fondeIn?.id || 0, k: n.k || 0, da: n.da.id, a: n.a === SPIAZZO ? 0 : n.a.id, celle: n.celle, fine: n.fine, colDa: n.colDa })) }
 }
 function creaEdifici() {
@@ -2037,7 +2040,7 @@ function ripristina(st) {
   preparaGriglia()
   applicaTerreni()
   Object.assign(G, { soldi: st.soldi, gemme: st.gemme || 0, ob: st.ob || {}, sf: st.sf || {}, punti: st.punti || 0, mat: st.mat || {}, ordini: st.ordini || [], scorta: st.scorta || 0, venduto: st.venduto || 0,
-    guida: st.guida ?? 0, tut: st.tut ?? ((st.guida ?? 0) >= 3 ? 99 : 0), tutN: st.tutN || 0, rifaiMini: !!st.rifaiMini, tutNFatto: st.tutNFatto ?? !!st.nastri?.length, tutFlag: st.tutFlag || {}, tutFatto: st.tutFatto ?? (st.guida ?? 0) >= 3, quant: [1, 10, 100].includes(st.quant) ? st.quant : 1, alSecondo: st.alSecondo || 0, consegne: { ...G.consegne, ...(st.consegne || {}) }, tot: st.tot || G.tot, storia: st.storia || [], speciali: st.speciali || (st.speciale ? [{ ...st.speciale, id: 1, accettato: false, incasso: 0 }] : []), inCorso: st.inCorso || 0, prossimoSpeciale: st.prossimoSpeciale || 0 })
+    guida: st.guida ?? 0, tut: st.tut ?? ((st.guida ?? 0) >= 3 ? 99 : 0), tutN: st.tutN || 0, rifaiMini: !!st.rifaiMini, tutNFatto: st.tutNFatto ?? !!st.nastri?.length, tutO: st.tutO || 0, tutOFatto: st.tutOFatto ?? !!(st.speciali?.length || st.prossimoSpeciale), sug: st.sug || null, tutFlag: st.tutFlag || {}, tutFatto: st.tutFatto ?? (st.guida ?? 0) >= 3, quant: [1, 10, 100].includes(st.quant) ? st.quant : 1, alSecondo: st.alSecondo || 0, consegne: { ...G.consegne, ...(st.consegne || {}) }, tot: st.tot || G.tot, storia: st.storia || [], speciali: st.speciali || (st.speciale ? [{ ...st.speciale, id: 1, accettato: false, incasso: 0 }] : []), inCorso: st.inCorso || 0, prossimoSpeciale: st.prossimoSpeciale || 0 })
   const perId = new Map()
   for (const d of st.macchine || []) {
     if (!C.macchine[d.nome] && !C.edifici[d.nome]) continue
@@ -2106,6 +2109,7 @@ function percorsoMano() {
     const M = Z.misure
     if (mira === 'vista') { const g = S.meta.guarda; return [g.clone().add(new T.Vector3(2.5, 0, 0)), g.clone().add(new T.Vector3(-2.5, 0, 0))] }
     if (mira === 'ufficio') return fermo(ED.ufficio.g.position.clone().setY(1.2))
+    if (mira === 'smontagomme') { const sm = lavorano().find((x) => x.nome === 'smontagomme'); return sm ? fermo(sm.g.position.clone().setY(1.0)) : null }
     if (mira === 'macchina') return mac ? fermo(mac.g.position.clone().setY(1.0)) : null
     if (mira === 'magazzino') return fermo(P3(portaMagazzino(), 1.0))
     if (mira === 'spiazzo') return fermo(V((M.spiazzo[0] + M.spiazzo[2]) / 2, (M.spiazzo[1] + M.spiazzo[3]) / 2, 0.5))

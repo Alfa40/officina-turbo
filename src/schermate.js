@@ -90,13 +90,14 @@ export function creaSchermate(X) {
         entra() { X.entraAMano(m) },
         disegna() { FIN.chiudi(); X.modoNastro(true) },
         sposta() { FIN.chiudi(); X.solleva(m); X.aggiornaSegni() },
-        modello(v) { m.modello = v; X.salva(); macchina(m, 'opzioni') }
+        modello(v) { m.modello = v; X.salva(); X.segna?.(`modello:${v}`); macchina(m, 'opzioni') }
       }
     })
   }
 
   // ---------- magazzino: Scorte, Migliora ----------
   function magazzino(scheda) {
+    X.segna?.('magazzino')
     const m = X.ED.magazzino
     const L = C.edifici.magazzino.livelli
     const inArrivo = (k) => G.ordini.filter((o) => o.k === k).reduce((a, o) => a + o.n, 0)
@@ -223,6 +224,7 @@ export function creaSchermate(X) {
   function tecnica(k) {
     const m = C.macchine[k]
     const tt2 = TX.tecnica
+    X.segna?.(`tecnica:${k}`)
     const ingressi = [...m.entra, ...(m.oppure ? [m.oppure] : [])]
     const prima = Object.entries(C.macchine).filter(([j, x]) => j !== k && ingressi.includes(x.esce))
     const materiali = [...new Set([m.usa, m.oppure].filter((x) => x && C.materiali[x]))]

@@ -292,5 +292,17 @@
   "capannone.tutorial.nastro0": "Tocca il macchinario e premi Nastro.",
   "capannone.tutorial.nastro1": "Trascina il dito fino al prossimo.",
   "capannone.tutorial.nastro2": "Premi Fine.",
-  "capannone.troppiRami": "Basta rami"
+  "capannone.tutorial.ordini0": "Tocca la bacheca: c'è un ordine.",
+  "capannone.tutorial.ordini1": "Premi Accetta.",
+  "capannone.troppiRami": "Basta rami",
+  "capannone.suggerimento.pressa": "Nuovo: la pressa. Aprila dall'ufficio.",
+  "capannone.suggerimento.saldatrice": "Nuovo: la saldatrice. Aprila dall'ufficio.",
+  "capannone.suggerimento.lamiera": "Nuovo: la lamiera. Si ordina nel magazzino.",
+  "capannone.suggerimento.fuoristrada": "Nuove ruote da fuoristrada. Toccale per guadagnare di più.",
+  "capannone.suggerimento.verniciatura": "Nuovo: la verniciatura. Aprila dall'ufficio.",
+  "capannone.suggerimento.vernice": "Nuova: la vernice. Si ordina nel magazzino.",
+  "capannone.suggerimento.imballo": "Nuovo: l'imballo. Aprilo dall'ufficio.",
+  "capannone.suggerimento.forno": "Nuovo: il forno. Aprilo dall'ufficio.",
+  "capannone.suggerimento.tornio": "Nuovo: il tornio. Aprilo dall'ufficio.",
+  "capannone.suggerimento.lingotto": "Nuovi: i lingotti. Si ordinano nel magazzino."
 }

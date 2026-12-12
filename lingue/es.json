@@ -292,5 +292,17 @@
   "capannone.tutorial.nastro0": "Toca la máquina y pulsa Cinta.",
   "capannone.tutorial.nastro1": "Arrastra el dedo hasta la siguiente.",
   "capannone.tutorial.nastro2": "Pulsa Fin.",
-  "capannone.troppiRami": "No más ramales"
+  "capannone.tutorial.ordini0": "Toca el tablón: hay un pedido.",
+  "capannone.tutorial.ordini1": "Pulsa Aceptar.",
+  "capannone.troppiRami": "No más ramales",
+  "capannone.suggerimento.pressa": "Nuevo: la prensa. Ábrela desde la oficina.",
+  "capannone.suggerimento.saldatrice": "Nuevo: la soldadora. Ábrela desde la oficina.",
+  "capannone.suggerimento.lamiera": "Nueva: la chapa. Se pide en el almacén.",
+  "capannone.suggerimento.fuoristrada": "Ruedas todoterreno nuevas. Tócalas para ganar más.",
+  "capannone.suggerimento.verniciatura": "Nuevo: la pintura. Ábrela desde la oficina.",
+  "capannone.suggerimento.vernice": "Nueva: la pintura. Se pide en el almacén.",
+  "capannone.suggerimento.imballo": "Nuevo: el embalaje. Ábrelo desde la oficina.",
+  "capannone.suggerimento.forno": "Nuevo: el horno. Ábrelo desde la oficina.",
+  "capannone.suggerimento.tornio": "Nuevo: el torno. Ábrelo desde la oficina.",
+  "capannone.suggerimento.lingotto": "Nuevos: los lingotes. Se piden en el almacén."
 }

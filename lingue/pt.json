@@ -292,5 +292,17 @@
   "capannone.tutorial.nastro0": "Toque na máquina e aperte Esteira.",
   "capannone.tutorial.nastro1": "Arraste o dedo até a seguinte.",
   "capannone.tutorial.nastro2": "Aperte Fim.",
-  "capannone.troppiRami": "Sem mais ramais"
+  "capannone.tutorial.ordini0": "Toque no quadro: há um pedido.",
+  "capannone.tutorial.ordini1": "Aperte Aceitar.",
+  "capannone.troppiRami": "Sem mais ramais",
+  "capannone.suggerimento.pressa": "Novo: a prensa. Abra no escritório.",
+  "capannone.suggerimento.saldatrice": "Novo: a soldadora. Abra no escritório.",
+  "capannone.suggerimento.lamiera": "Nova: a chapa. Peça no armazém.",
+  "capannone.suggerimento.fuoristrada": "Rodas off-road novas. Toque nelas para ganhar mais.",
+  "capannone.suggerimento.verniciatura": "Novo: a pintura. Abra no escritório.",
+  "capannone.suggerimento.vernice": "Nova: a tinta. Peça no armazém.",
+  "capannone.suggerimento.imballo": "Novo: a embalagem. Abra no escritório.",
+  "capannone.suggerimento.forno": "Novo: o forno. Abra no escritório.",
+  "capannone.suggerimento.tornio": "Novo: o torno. Abra no escritório.",
+  "capannone.suggerimento.lingotto": "Novos: os lingotes. Peça no armazém."
 }
