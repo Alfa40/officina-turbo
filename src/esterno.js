@@ -152,6 +152,7 @@ function costruisciPiazzale() {
       fascia.position.copy(V(x + s * 0.7, -10.9, ZP + 0.3))
       b.add(cono, fascia)
     }
+    b.userData.vivo = true // si alza e si abbassa: unisciFermi non deve incollarlo allo sfondo
     g.add(b)
     blocchi.push({ b, cartello, numeroMappa, lucchetto, q: 1, aperto: false })
   })
