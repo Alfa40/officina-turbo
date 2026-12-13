@@ -44,6 +44,17 @@ export function creaSchermate(X) {
   // ---------- macchinario: Info, Migliora, Opzioni ----------
   function macchina(m, scheda) {
     const k = C.macchine[m.nome]
+    // chi porta pezzi a questo macchinario e dove lascia i finiti (ricavato da dati.json); quelli non ancora posati hanno il bordo tratteggiato
+    const posato = (j) => lavorano().some((x) => x.nome === j)
+    const chipC = ([j]) => `<span class="chip${posato(j) ? '' : ' manca'}">${imm(`img/macchina-${j}.webp`)}<small>${TX.macchine[j]}</small></span>`
+    const collegati = () => {
+      const ingressi = [...k.entra, ...(k.oppure ? [k.oppure] : [])]
+      const prima = Object.entries(C.macchine).filter(([j, x]) => j !== m.nome && ingressi.includes(x.esce))
+      const mat = [...new Set([k.usa, k.oppure].filter((x) => x && C.materiali[x]))].map((x) => `<span class="chip">${imm(`img/materiale-${x}.webp`)}<small>${TX.materiali[x]}</small></span>`)
+      const dopo = Object.entries(C.macchine).filter(([j, x]) => j !== m.nome && x.entra.includes(k.esce))
+      return `<div class="titoletto">${TX.tecnica.prima}</div><div class="catena">${mat.join('')}${prima.map(chipC).join('')}</div>
+        <div class="titoletto">${TX.tecnica.dopo}</div><div class="catena">${dopo.map(chipC).join('')}<span class="chip">${ICO.camion}<small>${TX.tecnica.camion}</small></span></div>`
+    }
     const info = () => {
       const [cl, testo] = statoDi(m)
       const r = reali(m)
@@ -54,6 +65,7 @@ export function creaSchermate(X) {
         <div class="numeri">${tile(ICO.tempo, `${fmt(durata(m))} ${TX.ui.secondi}`, TX.ui.tempoPezzo)}${tile(ICO.ritmo, fmt(r), TX.ui.alMinuto)}
           ${tile(ICO.moneta, X.corto(pezzo(m) * r * 60), TX.ui.soldiOra)}${tile(ICO.pezzi, X.corto(m.fatti), TX.ui.pezziFatti)}</div>
         <div class="passaggio"><span>${da}</span>${ICO.freccia}<span>${stadio(k.esce)}</span></div>
+        ${collegati()}
         <div class="barre">${barra(TX.ui.resa, teorico ? r / teorico : 0, `${fmt(r)} / ${fmt(teorico)}`)}${m.operaio ? barra(TX.ui.qualita, chance4(m.operaio.livello), `${Math.round(chance4(m.operaio.livello) * 100)}%`, true) : ''}${mat}</div>`
     }
     const migliora = () => {

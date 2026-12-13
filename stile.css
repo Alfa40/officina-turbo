@@ -220,6 +220,7 @@ button.riga:active { transform: scale(.97) }
 .catena { display: flex; flex-wrap: wrap; gap: 8px }
 .catena .chip { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 72px; min-height: 68px; padding: 4px 8px; border-radius: 18px; background: var(--fondo); color: var(--testo); font: inherit }
 .catena .chip img { width: 40px; height: 40px }
+.catena .chip.manca { outline: 2px dashed var(--piano); outline-offset: -4px }
 .catena .chip svg { width: 36px; height: 36px; color: var(--piano) }
 .catena .chip small { font-size: 12px; font-weight: 800; color: var(--piano) }
 .testa-tec .scheda-riga .tasto { min-width: 88px; padding: 0 10px }
