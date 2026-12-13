@@ -3,7 +3,7 @@
 import * as T from 'three'
 import { ombraContatto } from './scena.js'
 import { POSTI, posaAttrezzi, posaValvola } from './posti.js'
-import { preparaGomma } from './gomma.js'
+import { preparaGomma, congelaGomma } from './gomma.js'
 import { creaManometro, creaSchermo, creaEtichette } from './schermi.js'
 import { TESTI, N } from './dati.js'
 import { sveglia, suona, aria, motore } from './suoni.js'
@@ -260,18 +260,12 @@ function creaBancale() {
   G.scena.add(b)
   return b
 }
-// ruota finita, già posata: un disegno semplice (gomma, cerchio, coperchio) che resta sul bancale
+// ruota finita, già posata: una copia della ruota vera (stessi modelli e materiali) che resta ferma sul bancale
 function ruotaPosata(i) {
-  const R = G.m.raggioGomma
-  const h = BANCALE.passo
-  const g = new T.Group()
-  const gomma = new T.Mesh(new T.CylinderGeometry(R, R, h, 40), new T.MeshStandardMaterial({ color: 0x232327, roughness: 0.85 }))
-  const cerchio = new T.Mesh(new T.CylinderGeometry(R * 0.66, R * 0.66, h * 1.02, 40), new T.MeshStandardMaterial({ color: 0xc4c8cc, metalness: 0.8, roughness: 0.35 }))
-  const tappo = new T.Mesh(new T.CylinderGeometry(R * 0.2, R * 0.2, h * 1.06, 24), new T.MeshStandardMaterial({ color: 0x8e949a, metalness: 0.8, roughness: 0.3 }))
-  g.add(gomma, cerchio, tappo)
-  g.traverse((o) => { o.castShadow = o.receiveShadow = true })
+  const g = G.ruota.clone(true)
+  congelaGomma(T, g, G.valori)
   g.position.copy(postoSulBancale(i))
-  g.rotation.y = i * 0.7
+  g.quaternion.copy(G.ruota.quaternion)
   return g
 }
 const postoSulBancale = (i) => new T.Vector3(BANCALE.x, BANCALE.terra + BANCALE.alto + BANCALE.passo * (i + 0.5), BANCALE.z)
@@ -283,7 +277,7 @@ async function prossimaRuota(n) {
   finita = false
   nascondiAiuto()
   const dove = postoSulBancale(i)
-  S.inquadra({ guarda: [dove.x + 0.45, 0.55, 0.2], largo: 2.4, alto: 2.2, su: 24, lato: 0 })
+  S.inquadra({ guarda: [dove.x + 0.3, 0.5, dove.z - 0.8], largo: 2.4, alto: 2.2, su: 24, lato: 0 })
   suona.prendi()
   await sposta(G, ruota, dove, new T.Quaternion().setFromEuler(new T.Euler(0, i * 0.7, 0)), BANCALE.posa + 0.4, 0.25)
   suona.posa()

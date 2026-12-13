@@ -216,10 +216,10 @@ export function creaScena(tela, op = {}) {
   const prendi = (f, tipo) => fetch(CARTELLA + f).then((x) => { if (!x.ok) throw new Error(f); return x[tipo]() })
   async function caricaZona(avanza = () => {}, aggiungi = true) {
     let fatti = 0
-    const conta = (p) => p.then((v) => { avanza(++fatti / 8); return v })
+    const conta = (p) => p.then((v) => { avanza(++fatti / 9); return v })
     const nomi = ['arredi', 'capannone', 'terreno', 'espansioni']
-    const [fermi, cose, buf, misure, ...luci] = await Promise.all([
-      conta(gltf.loadAsync(`${CARTELLA}zona-fermi.glb`)), conta(gltf.loadAsync(`${CARTELLA}zona-cose.glb`)),
+    const [fermi, cose, arredi, buf, misure, ...luci] = await Promise.all([
+      conta(gltf.loadAsync(`${CARTELLA}zona-fermi.glb`)), conta(gltf.loadAsync(`${CARTELLA}zona-cose.glb`)), conta(gltf.loadAsync(`${CARTELLA}zona-arredi.glb`)),
       conta(prendi('riflessi-zona.bin', 'arrayBuffer')), conta(prendi('misure-zona.json', 'json')),
       ...nomi.map((k) => conta(immagini.loadAsync(`${CARTELLA}luce-${k}.webp`)))])
     const env = riflessi(buf)
@@ -248,6 +248,11 @@ export function creaScena(tela, op = {}) {
       ogniMaglia(o, (x) => { x.castShadow = x.receiveShadow = true })
       // i pezzi dell'operaio stanno sulle giunture: restano come sono; gli altri si muovono da un contenitore
       pezzi[o.name] = o.name.startsWith('op-') ? o : new T.Group().add(o)
+    }
+    // arredi spostabili (con le immagini dei materiali): stanno a parte come le cose che si muovono
+    for (const o of [...arredi.scene.children]) {
+      ogniMaglia(o, (x) => { x.castShadow = x.receiveShadow = true })
+      pezzi[o.name] = new T.Group().add(o)
     }
     if (aggiungi) { scena.environment = env; scena.add(fermi.scene) }
     const exp = Object.fromEntries(misure.espansioni.map((n) => [n, fermi.scene.getObjectByName(n)]))

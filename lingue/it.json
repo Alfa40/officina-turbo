@@ -304,5 +304,7 @@
   "capannone.suggerimento.imballo": "Nuovo: l'imballo. Aprilo dall'ufficio.",
   "capannone.suggerimento.forno": "Nuovo: il forno. Aprilo dall'ufficio.",
   "capannone.suggerimento.tornio": "Nuovo: il tornio. Aprilo dall'ufficio.",
-  "capannone.suggerimento.lingotto": "Nuovi: i lingotti. Si ordinano nel magazzino."
+  "capannone.suggerimento.lingotto": "Nuovi: i lingotti. Si ordinano nel magazzino.",
+  "capannone.suggerimento.gommatrice": "Nuova: la gommatrice. Aprila dall'ufficio.",
+  "capannone.suggerimento.mescola": "Nuova: la mescola. Si ordina nel magazzino."
 }

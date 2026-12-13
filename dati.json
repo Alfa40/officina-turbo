@@ -108,7 +108,7 @@
       "smontagomme": {
         "misura": "piccolo",
         "prezzo": 900,
-        "tempo": 6,
+        "tempo": 4,
         "scala": 1.75,
         "livello": 1,
         "entra": [
@@ -123,7 +123,7 @@
       "equilibratrice": {
         "misura": "piccolo",
         "prezzo": 1500,
-        "tempo": 6,
+        "tempo": 4,
         "scala": 1.75,
         "livello": 1,
         "entra": [
@@ -134,9 +134,9 @@
       "pressa": {
         "misura": "medio",
         "prezzo": 3500,
-        "tempo": 8,
+        "tempo": 5,
         "scala": 1.25,
-        "livello": 2,
+        "livello": 4,
         "entra": [],
         "usa": "lamiera",
         "esce": "grezzo"
@@ -144,9 +144,9 @@
       "saldatrice": {
         "misura": "medio",
         "prezzo": 4200,
-        "tempo": 7,
+        "tempo": 5,
         "scala": 1.15,
-        "livello": 2,
+        "livello": 6,
         "entra": [
           "grezzo"
         ],
@@ -155,9 +155,9 @@
       "verniciatura": {
         "misura": "grande",
         "prezzo": 9000,
-        "tempo": 9,
+        "tempo": 6,
         "scala": 1.1,
-        "livello": 4,
+        "livello": 9,
         "entra": [
           "cerchio",
           "lega"
@@ -168,9 +168,9 @@
       "imballo": {
         "misura": "medio",
         "prezzo": 12000,
-        "tempo": 5,
+        "tempo": 3.5,
         "scala": 1.15,
-        "livello": 5,
+        "livello": 11,
         "entra": [
           "equilibrata"
         ],
@@ -181,7 +181,7 @@
         "prezzo": 22000,
         "tempo": 10,
         "scala": 1.15,
-        "livello": 6,
+        "livello": 14,
         "entra": [],
         "usa": "lingotto",
         "esce": "colato"
@@ -191,7 +191,7 @@
         "prezzo": 26000,
         "tempo": 9,
         "scala": 1.15,
-        "livello": 6,
+        "livello": 17,
         "entra": [
           "colato"
         ],
@@ -202,7 +202,7 @@
         "prezzo": 40000,
         "tempo": 8,
         "scala": 1.1,
-        "livello": 8,
+        "livello": 21,
         "entra": [],
         "usa": "mescola",
         "esce": "gomma"
@@ -229,7 +229,7 @@
       "velocita": 0.9,
       "distanza": 0.7,
       "scortaMacchina": 8,
-      "livello": 6,
+      "livello": 5,
       "rami": 3,
       "entrate": 2,
       "entrateMat": 2
@@ -309,19 +309,19 @@
       },
       "lamiera": {
         "prezzo": 7,
-        "livello": 2
+        "livello": 4
       },
       "vernice": {
         "prezzo": 4,
-        "livello": 4
+        "livello": 9
       },
       "lingotto": {
         "prezzo": 18,
-        "livello": 6
+        "livello": 14
       },
       "mescola": {
         "prezzo": 9,
-        "livello": 8
+        "livello": 21
       }
     },
     "ordina": 4,
@@ -454,14 +454,14 @@
         "tasselli": 12
       },
       "furgone": {
-        "livello": 5,
+        "livello": 7,
         "valore": 1.25,
         "scala": 1.06,
         "spalla": 0.34,
         "tasselli": 0
       },
       "sportiva": {
-        "livello": 7,
+        "livello": 17,
         "valore": 1.5,
         "scala": 1,
         "spalla": 0.2,
@@ -469,7 +469,7 @@
         "cerchio": "lega"
       },
       "camion": {
-        "livello": 9,
+        "livello": 19,
         "valore": 2,
         "scala": 1.3,
         "spalla": 0.36,
@@ -488,8 +488,8 @@
       "paga": 2.5,
       "massimo": 3,
       "bancale": {
-        "x": -0.95,
-        "z": 0.5,
+        "x": -0.55,
+        "z": 1.45,
         "terra": 0,
         "lato": 0.8,
         "alto": 0.1,
@@ -1093,19 +1093,26 @@
       "crescePremio": 0.15
     },
     "bacheca": {
-      "scala": 2
+      "scala": 2,
+      "mezza": 2.5,
+      "muro": 0.26,
+      "altezza": 1.9,
+      "fascia": 3,
+      "finestre": [[-6.9, -5.3], [5.8, 7.4]]
     },
     "suggerimenti": [
-      { "id": "pressa", "tipo": "macchina", "cosa": "pressa", "livello": 2 },
-      { "id": "saldatrice", "tipo": "macchina", "cosa": "saldatrice", "livello": 2 },
-      { "id": "lamiera", "tipo": "materiale", "cosa": "lamiera", "livello": 2 },
+      { "id": "pressa", "tipo": "macchina", "cosa": "pressa", "livello": 4 },
+      { "id": "lamiera", "tipo": "materiale", "cosa": "lamiera", "livello": 4 },
       { "id": "fuoristrada", "tipo": "ruota", "cosa": "fuoristrada", "livello": 3 },
-      { "id": "verniciatura", "tipo": "macchina", "cosa": "verniciatura", "livello": 4 },
-      { "id": "vernice", "tipo": "materiale", "cosa": "vernice", "livello": 4 },
-      { "id": "imballo", "tipo": "macchina", "cosa": "imballo", "livello": 5 },
-      { "id": "forno", "tipo": "macchina", "cosa": "forno", "livello": 6 },
-      { "id": "tornio", "tipo": "macchina", "cosa": "tornio", "livello": 6 },
-      { "id": "lingotto", "tipo": "materiale", "cosa": "lingotto", "livello": 6 }
+      { "id": "saldatrice", "tipo": "macchina", "cosa": "saldatrice", "livello": 6 },
+      { "id": "verniciatura", "tipo": "macchina", "cosa": "verniciatura", "livello": 9 },
+      { "id": "vernice", "tipo": "materiale", "cosa": "vernice", "livello": 9 },
+      { "id": "imballo", "tipo": "macchina", "cosa": "imballo", "livello": 11 },
+      { "id": "forno", "tipo": "macchina", "cosa": "forno", "livello": 14 },
+      { "id": "lingotto", "tipo": "materiale", "cosa": "lingotto", "livello": 14 },
+      { "id": "tornio", "tipo": "macchina", "cosa": "tornio", "livello": 17 },
+      { "id": "gommatrice", "tipo": "macchina", "cosa": "gommatrice", "livello": 21 },
+      { "id": "mescola", "tipo": "materiale", "cosa": "mescola", "livello": 21 }
     ],
     "tutorial": {
       "premio": {

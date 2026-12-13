@@ -304,5 +304,7 @@
   "capannone.suggerimento.imballo": "Nuevo: el embalaje. Ábrelo desde la oficina.",
   "capannone.suggerimento.forno": "Nuevo: el horno. Ábrelo desde la oficina.",
   "capannone.suggerimento.tornio": "Nuevo: el torno. Ábrelo desde la oficina.",
-  "capannone.suggerimento.lingotto": "Nuevos: los lingotes. Se piden en el almacén."
+  "capannone.suggerimento.lingotto": "Nuevos: los lingotes. Se piden en el almacén.",
+  "capannone.suggerimento.gommatrice": "Nueva: la máquina de neumáticos. Ábrela desde la oficina.",
+  "capannone.suggerimento.mescola": "Nueva: la mezcla de goma. Se pide en el almacén."
 }

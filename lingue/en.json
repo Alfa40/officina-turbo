@@ -304,5 +304,7 @@
   "capannone.suggerimento.imballo": "New: packing. Open it from the office.",
   "capannone.suggerimento.forno": "New: the furnace. Open it from the office.",
   "capannone.suggerimento.tornio": "New: the lathe. Open it from the office.",
-  "capannone.suggerimento.lingotto": "New: ingots. Order them in the warehouse."
+  "capannone.suggerimento.lingotto": "New: ingots. Order them in the warehouse.",
+  "capannone.suggerimento.gommatrice": "New: the tyre maker. Open it from the office.",
+  "capannone.suggerimento.mescola": "New: rubber mix. Order it in the warehouse."
 }

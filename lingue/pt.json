@@ -304,5 +304,7 @@
   "capannone.suggerimento.imballo": "Novo: a embalagem. Abra no escritório.",
   "capannone.suggerimento.forno": "Novo: o forno. Abra no escritório.",
   "capannone.suggerimento.tornio": "Novo: o torno. Abra no escritório.",
-  "capannone.suggerimento.lingotto": "Novos: os lingotes. Peça no armazém."
+  "capannone.suggerimento.lingotto": "Novos: os lingotes. Peça no armazém.",
+  "capannone.suggerimento.gommatrice": "Nova: a máquina de pneus. Abra no escritório.",
+  "capannone.suggerimento.mescola": "Nova: a mistura de borracha. Peça no armazém."
 }

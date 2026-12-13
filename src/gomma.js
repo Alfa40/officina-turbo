@@ -45,3 +45,25 @@ export function preparaGomma(T, gomma, ogniMaglia) {
   })
   return valori
 }
+
+// copia ferma di una ruota già finita: la gomma tiene la forma di adesso anche se la gomma vera poi cambia (stessi materiali e ombre)
+let nCongelate = 0
+export function congelaGomma(T, radice, valori) {
+  const fissi = Object.fromEntries(Object.entries(valori).map(([k, v]) => [k, { value: v.value }]))
+  const chiave = `gomma-ferma-${++nCongelate}`
+  const aggiungi = (m) => {
+    m.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, fissi)
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + DICHIARA)
+        .replace('#include <begin_vertex>', 'vec3 transformed = formaGomma( position );')
+    }
+    m.customProgramCacheKey = () => chiave
+    return m
+  }
+  const ombra = aggiungi(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }))
+  radice.traverse((x) => {
+    if (!x.isMesh || x.material?.customProgramCacheKey?.() !== 'gomma') return
+    x.material = aggiungi(x.material.clone())
+    x.customDepthMaterial = ombra
+  })
+}
