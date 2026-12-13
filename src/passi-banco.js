@@ -369,7 +369,12 @@ export function passoAria(G) {
           st = 'gonfia'
           suona.tac()
           vibra(15)
-          S.inquadra({ guarda: [quadrante.x, quadrante.y - 0.045, quadrante.z], largo: 0.36, alto: 0.46, su: 36, lato: 0 })
+          // il quadrante guarda dalla parte della valvola: la camera lo guarda da lì, un po' dall'alto, così si vede bene la lancetta
+          pist.updateMatrixWorld(true)
+          const mira = pist.localToWorld(new T.Vector3(0, 0.0735, 0.135))
+          const fronte_ = new T.Vector3(0, 1, 0).transformDirection(pist.matrixWorld)
+          const lato = Math.hypot(fronte_.x, fronte_.z) > 0.2 ? limita(Math.atan2(fronte_.x, fronte_.z) / RAD, -75, 75) : 0
+          S.inquadra({ guarda: [mira.x, mira.y - 0.02, mira.z], largo: 0.36, alto: 0.46, su: 42, lato })
         })
       }
     },

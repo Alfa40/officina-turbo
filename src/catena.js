@@ -12,9 +12,10 @@ export function creaCatena(C) {
   // pezzo che esce, a partire da quello che entra (o dal materiale)
   function lavora(nome, dentro) {
     const k = M[nome]
-    if (dentro) return { stadio: k.esce, tipo: dentro.tipo, inCasa: dentro.inCasa, stelle: dentro.stelle, modello: dentro.modello }
+    // la ruota fatta da un cerchio non saldato (grezzo della pressa o cerchio comprato) vale un po' meno: segno "grezzo"
+    if (dentro) return { stadio: k.esce, tipo: dentro.tipo, inCasa: dentro.inCasa, stelle: dentro.stelle, modello: dentro.modello, grezzo: dentro.grezzo || (nome === 'smontagomme' && dentro.stadio === 'grezzo') || undefined }
     // dal materiale: la smontagomme usa un cerchio comprato, gli altri fanno tutto in casa
-    return { stadio: k.esce, tipo: ['colato', 'lega'].includes(k.esce) ? 'lega' : 'acciaio', inCasa: k.esce !== 'montata', stelle: 5 }
+    return { stadio: k.esce, tipo: ['colato', 'lega'].includes(k.esce) ? 'lega' : 'acciaio', inCasa: k.esce !== 'montata', stelle: 5, grezzo: nome === 'smontagomme' || undefined }
   }
   // tra i macchinari che accettano il pezzo, il primo nell'ordine della catena dopo quello di partenza
   function prossimo(da, stadio, macchine) {
@@ -36,7 +37,8 @@ export function creaCatena(C) {
     const lega = p.tipo === 'lega' && !['colato', 'lega'].includes(p.stadio) ? C.lega : 1
     const casa = p.inCasa && eRuota(p) ? C.inCasa : 1
     const modello = eRuota(p) ? C.ruote[p.modello]?.valore ?? 1 : 1
-    return Math.round(base * lega * casa * modello * (C.stelle[p.stelle] ?? 1))
+    const grezzo = p.grezzo && eRuota(p) ? C.grezzoValore : 1
+    return Math.round(base * lega * casa * modello * grezzo * (C.stelle[p.stelle] ?? 1))
   }
   // livello della fabbrica dai punti (ogni pezzo venduto dà punti)
   function livello(punti) {

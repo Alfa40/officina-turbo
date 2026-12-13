@@ -114,6 +114,17 @@ function valorePrevisto(o) {
   const un = K.valore({ stadio: stadioOrdine(o), tipo: stradaOrdine(o).includes('forno') ? 'lega' : 'acciaio', inCasa: true, stelle: o.stelle, modello: o.modello })
   return Math.round(un * C.speciali.paga * moltiplicaLavori(o)) * o.n
 }
+// materiali per finire tutto l'ordine: quello che ogni macchinario della strada consuma a ogni pezzo, più il cerchio comprato della prima macchina se non ci sono pezzi in entrata
+function fabbisognoOrdine(o) {
+  const resta = o.n - o.fatti
+  const serve = {}
+  stradaOrdine(o).map(macchinaDi).forEach((x, i) => {
+    const k = C.macchine[x.nome]
+    if (k.usa) serve[k.usa] = (serve[k.usa] || 0) + resta
+    if (i === 0 && k.oppure) serve[k.oppure] = (serve[k.oppure] || 0) + Math.max(0, resta - x.entrata.length)
+  })
+  return serve
+}
 // macchinario della strada dell'ordine (uno per nome, libero)
 const macchinaDi = (nome) => G.macchine.find((x) => x.nome === nome && !x.edificio && !x.su)
 function controllaSpeciale() {
@@ -149,6 +160,18 @@ function accettaOrdine(id) {
   if (!o || o.accettato || G.inCorso) return
   const manca = stradaOrdine(o).find((nome) => !macchinaDi(nome))
   if (manca) return avviso(`${TX.serve}: ${TX.macchine[manca]}`) // l'ordine aspetta
+  // l'ordine parte solo se ci sono tutti i materiali per finirlo; partendo, restano da parte per lui
+  const serve = fabbisognoOrdine(o)
+  const tutorial = !!tut?.ordiniAttivo()
+  const mancante = Object.entries(serve).find(([k, n]) => (G.mat[k] || 0) < n)
+  if (mancante && !tutorial) return avviso(`${TX.serve}: ${TX.materiali[mancante[0]]} ${mancante[1]}`)
+  o.riserva = {}
+  for (const [k, n] of Object.entries(serve)) {
+    if (tutorial) G.mat[k] = Math.max(G.mat[k] || 0, n) // nel tutorial i materiali mancanti sono un regalo, per non restare bloccati
+    G.mat[k] -= n
+    o.riserva[k] = n
+  }
+  rifaiMagazzino()
   o.accettato = true
   G.inCorso = o.id
   segnaSpeciale()
@@ -163,7 +186,7 @@ function continuaOrdine() {
   const o = ordineInCorso()
   if (!o || o.fatti >= o.n) return
   const m = macchinaDi(stradaOrdine(o)[0])
-  if (!m || !puoiAMano(m)) { avviso(TX.specialeFermo); return }
+  if (!m || !puoiAMano(m, true)) { avviso(TX.specialeFermo); return }
   FIN.chiudi()
   entraAMano(m)
 }
@@ -216,6 +239,8 @@ function pezzoPerOrdine(o, pezzo, m) {
 // il pagamento arriva una volta sola, alla fine (x2 con il video)
 function pagaOrdine(o, moltiplica) {
   const v = o.incasso * moltiplica
+  for (const [k, n] of Object.entries(o.riserva || {})) G.mat[k] = (G.mat[k] || 0) + n // se avanza qualcosa torna in magazzino
+  rifaiMagazzino()
   G.speciali = G.speciali.filter((x) => x !== o)
   G.inCorso = 0
   G.prossimoSpeciale = Date.now() + C.speciali.ogni * 1000
@@ -732,7 +757,7 @@ let pileMat = null
 const postiPile = (m) => Array.from({ length: m.w }, (_, c) => c).filter((c) => c !== m.c && !(m.w % 2 === 0 && c === m.c + 1))
 const livelloMag = () => { const L = C.edifici.magazzino.livelli; return L[Math.min(ED.magazzino.livello, L.length) - 1] }
 // un materiale che un macchinario gia' posato produce da solo (cerchio dalla saldatrice, gomma dalla gommatrice) non si ordina e non si tiene piu' in magazzino
-const prodottoDaMacchina = (k) => G.macchine.some((m) => m.nome !== 'magazzino' && C.macchine[m.nome]?.esce === k && !(G.su && G.su.m === m))
+const prodottoDaMacchina = (k) => G.macchine.some((m) => m.nome !== 'magazzino' && C.macchine[m.nome]?.esce === k && C.macchine[m.nome].oppure !== k && !(G.su && G.su.m === m))
 const tipiMag = () => { const L = C.edifici.magazzino.livelli; return L.slice(0, Math.min(ED.magazzino.livello, L.length)).flatMap((l) => l.tipi).filter((k) => !prodottoDaMacchina(k)) }
 function rifaiMagazzino() {
   for (const o of pileMat || []) S.scena.remove(o)
@@ -1484,12 +1509,12 @@ function decidi(o) {
   return [{ stato: 'aspetta', durata: 0.6 }]
 }
 // ---------- lavoro a mano: si entra nel macchinario e si lavora col dito (pagina a parte), poi si torna col pezzo ----------
-const haMateriale = (m, x) => (m.mat[x] || 0) + (G.mat[x] || 0) > 0
-function puoiAMano(m) {
+const haMateriale = (m, x, perOrd) => (m.mat[x] || 0) + (G.mat[x] || 0) + (perOrd ? ordineInCorso()?.riserva?.[x] || 0 : 0) > 0
+function puoiAMano(m, perOrd) {
   const k = C.macchine[m.nome]
   if (m.su || m.uscita.length >= C.attesa + 2) return false
-  if (k.usa && !haMateriale(m, k.usa)) return false
-  if (K.conEntrata(m.nome) && !m.entrata.length && !(k.oppure && haMateriale(m, k.oppure))) return false
+  if (k.usa && !haMateriale(m, k.usa, perOrd)) return false
+  if (K.conEntrata(m.nome) && !m.entrata.length && !(k.oppure && haMateriale(m, k.oppure, perOrd))) return false
   return true
 }
 function entraAMano(m) {
@@ -1511,7 +1536,7 @@ function entraAMano(m) {
   // ordine speciale: tutti i pezzi che restano (e che i materiali permettono) si fanno nella stessa scena, senza caricamenti in mezzo
   let restano = 0
   if (strada) {
-    const disp = (x, k) => (x.mat[k] || 0) + (G.mat[k] || 0)
+    const disp = (x, k) => (o.riserva?.[k] || 0) + (x.mat[k] || 0) + (G.mat[k] || 0)
     restano = Math.max(1, Math.min(o.n - o.fatti, ...strada.filter((x) => C.macchine[x.nome].usa).map((x) => disp(x, C.macchine[x.nome].usa)),
       ...(strada[0].nome === 'smontagomme' ? [strada[0].entrata.length + disp(strada[0], 'cerchio')] : [])))
   }
@@ -1520,7 +1545,7 @@ function entraAMano(m) {
   const ordine = o ? `&min=${o.stelle}${strada ? `&ord=${o.id}&modello=${o.modello || ''}&ordine=${restano}` : ''}` : ''
   location.href = `mano.html?m=${m.nome}&id=${m.id}${nuovi.length ? `&nuovi=${nuovi.join(',')}` : ''}${ordine}${catena.length ? `&catena=${catena.map((x) => `${x.nome}:${x.id}`).join(',')}` : ''}`
 }
-const usaMateriale = (m, x) => { if (m.mat[x] > 0) m.mat[x]--; else if (G.mat[x] > 0) { G.mat[x]--; rifaiMagazzino() } }
+const usaMateriale = (m, x) => { const r = perOrdine ? ordineInCorso()?.riserva : null; if (r && r[x] > 0) r[x]--; else if (m.mat[x] > 0) m.mat[x]--; else if (G.mat[x] > 0) { G.mat[x]--; rifaiMagazzino() } }
 // al ritorno dal lavoro a mano: il pezzo fatto va sul tavolino d'uscita del macchinario
 let perOrdine = false // il lavoro a mano che si sta contando era la strada di un ordine: finisce dove finisce la strada
 function pezzoAMano() {
@@ -1982,7 +2007,7 @@ function macchinaSotto(x, y) {
 const sulPavimento = (x, y) => { const v = S.sulPiano(x, y, 'y', 0); return v ? piano2d(v) : null }
 
 // ---------- salvataggio sul telefono e guadagno a gioco chiuso ----------
-const pz = (p) => ({ stadio: p.stadio, tipo: p.tipo, inCasa: p.inCasa, stelle: p.stelle, verniciato: p.verniciato, modello: p.modello, aMano: p.aMano, via: p.via })
+const pz = (p) => ({ stadio: p.stadio, tipo: p.tipo, inCasa: p.inCasa, stelle: p.stelle, verniciato: p.verniciato, grezzo: p.grezzo, modello: p.modello, aMano: p.aMano, via: p.via })
 function statoDaSalvare() {
   // soldi al secondo degli ultimi minuti di gioco (per il guadagno a gioco chiuso)
   const ora = Date.now()

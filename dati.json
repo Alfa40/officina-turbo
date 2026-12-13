@@ -113,6 +113,7 @@
         "livello": 1,
         "entra": [
           "cerchio",
+          "grezzo",
           "verniciato",
           "lega"
         ],
@@ -136,7 +137,7 @@
         "prezzo": 3500,
         "tempo": 5,
         "scala": 1.25,
-        "livello": 4,
+        "livello": 6,
         "entra": [],
         "usa": "lamiera",
         "esce": "grezzo"
@@ -146,10 +147,11 @@
         "prezzo": 4200,
         "tempo": 5,
         "scala": 1.15,
-        "livello": 6,
+        "livello": 4,
         "entra": [
           "grezzo"
         ],
+        "oppure": "cerchio",
         "esce": "cerchio"
       },
       "verniciatura": {
@@ -290,6 +292,7 @@
       "gommatrice"
     ],
     "inCasa": 1.15,
+    "grezzoValore": 0.9,
     "lega": 1.7,
     "stelle": {
       "1": 0.6,
@@ -309,7 +312,7 @@
       },
       "lamiera": {
         "prezzo": 7,
-        "livello": 4
+        "livello": 6
       },
       "vernice": {
         "prezzo": 4,
@@ -1101,10 +1104,10 @@
       "finestre": [[-6.9, -5.3], [5.8, 7.4]]
     },
     "suggerimenti": [
-      { "id": "pressa", "tipo": "macchina", "cosa": "pressa", "livello": 4 },
-      { "id": "lamiera", "tipo": "materiale", "cosa": "lamiera", "livello": 4 },
       { "id": "fuoristrada", "tipo": "ruota", "cosa": "fuoristrada", "livello": 3 },
-      { "id": "saldatrice", "tipo": "macchina", "cosa": "saldatrice", "livello": 6 },
+      { "id": "saldatrice", "tipo": "macchina", "cosa": "saldatrice", "livello": 4 },
+      { "id": "pressa", "tipo": "macchina", "cosa": "pressa", "livello": 6 },
+      { "id": "lamiera", "tipo": "materiale", "cosa": "lamiera", "livello": 6 },
       { "id": "verniciatura", "tipo": "macchina", "cosa": "verniciatura", "livello": 9 },
       { "id": "vernice", "tipo": "materiale", "cosa": "vernice", "livello": 9 },
       { "id": "imballo", "tipo": "macchina", "cosa": "imballo", "livello": 11 },
