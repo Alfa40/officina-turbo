@@ -124,10 +124,25 @@ export function creaSchermate(X) {
       L.forEach((l, i) => { if (i >= m.livello) for (const k of l.tipi) dopo.push(`<div class="passaggio"><span>${TX.materiali[k]}</span><span>${TX.ui.blocco} ${i + 1}</span></div>`) })
       return `${t}${card}${dopo.join('')}`
     }
+    // riordino automatico: dal livello 5 si assume il magazziniere, poi per ogni materiale si sceglie quando e quanto ordinare
+    const R = C.riordino
+    const auto = () => {
+      if (!G.magazziniere) return G.soldi >= R.prezzo ? riga('', TX.magazziniere, '', X.tasto('assumiMag', TX.assumi, '', R.prezzo)) : `<div class="stato attesa"><i></i>${X.moneta}${X.corto(R.prezzo)}</div>`
+      const passo = (k, campo, v) => `<span class="coppia" style="display:inline-flex;align-items:center;gap:6px"><button class="tasto" data-az="autoMeno" data-v="${k}:${campo}" aria-label="-">-</button><b>${v}</b><button class="tasto" data-az="autoPiu" data-v="${k}:${campo}" aria-label="+">+</button></span>`
+      return X.tipiMag().filter((k) => X.sbloccato(C.materiali[k].livello)).map((k) => {
+        const a = X.autoRegola(k)
+        return `<div class="scheda-riga" style="flex-wrap:wrap">${imm(`img/materiale-${k}.webp`)}<div class="nome"><b>${TX.materiali[k]}</b></div><button class="tasto${a.on ? ' forte' : ''}" data-az="autoOnOff" data-v="${k}">${a.on ? TX.impost.si : TX.impost.no}</button>
+          <div class="nome" style="flex-basis:100%;flex-direction:row;align-items:center;gap:8px"><span>${TX.riordino.sotto}</span>${passo(k, 'sotto', a.sotto)}<span>${TX.riordino.ordina}</span>${passo(k, 'quanto', a.quanto)}</div></div>`
+      }).join('')
+    }
     FIN.apri({
       chiave: 'magazzino', titolo: TX.edificio.magazzino, scheda,
-      schede: [{ id: 'scorte', nome: TX.scheda.scorte, html: scorte, vivo: true }, { id: 'migliora', nome: TX.scheda.migliora, html: migliora }],
+      schede: [{ id: 'scorte', nome: TX.scheda.scorte, html: scorte, vivo: true }, { id: 'migliora', nome: TX.scheda.migliora, html: migliora }, ...(X.sbloccato(R.livello) ? [{ id: 'auto', nome: TX.scheda.auto, html: auto }] : [])],
       az: {
+        assumiMag() { if (!X.assumiMagazziniere()) return; magazzino('auto') },
+        autoOnOff(k) { X.autoCambia(k, 'on'); magazzino('auto') },
+        autoMeno(v) { const [k, c] = v.split(':'); X.autoCambia(k, c, -1); magazzino('auto') },
+        autoPiu(v) { const [k, c] = v.split(':'); X.autoCambia(k, c, 1); magazzino('auto') },
         quant() { G.quant = G.quant === 1 ? 10 : G.quant === 10 ? 100 : 1; X.salva(); magazzino('scorte') },
         disegna() { FIN.chiudi(); X.modoNastro(true) },
         potenzia() {

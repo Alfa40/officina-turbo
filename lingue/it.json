@@ -306,5 +306,10 @@
   "capannone.suggerimento.tornio": "Nuovo: il tornio. Aprilo dall'ufficio.",
   "capannone.suggerimento.lingotto": "Nuovi: i lingotti. Si ordinano nel magazzino.",
   "capannone.suggerimento.gommatrice": "Nuova: la gommatrice. Aprila dall'ufficio.",
-  "capannone.suggerimento.mescola": "Nuova: la mescola. Si ordina nel magazzino."
+  "capannone.suggerimento.mescola": "Nuova: la mescola. Si ordina nel magazzino.",
+  "capannone.suggerimento.riordino": "Nuovo: il magazziniere. Assumilo dal magazzino.",
+  "capannone.scheda.auto": "Auto",
+  "capannone.magazziniere": "Magazziniere",
+  "capannone.riordino.sotto": "Sotto",
+  "capannone.riordino.ordina": "Ordina"
 }

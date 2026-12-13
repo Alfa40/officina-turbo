@@ -306,5 +306,10 @@
   "capannone.suggerimento.tornio": "Novo: o torno. Abra no escritório.",
   "capannone.suggerimento.lingotto": "Novos: os lingotes. Peça no armazém.",
   "capannone.suggerimento.gommatrice": "Nova: a máquina de pneus. Abra no escritório.",
-  "capannone.suggerimento.mescola": "Nova: a mistura de borracha. Peça no armazém."
+  "capannone.suggerimento.mescola": "Nova: a mistura de borracha. Peça no armazém.",
+  "capannone.suggerimento.riordino": "Novo: o armazenista. Contrate no armazém.",
+  "capannone.scheda.auto": "Auto",
+  "capannone.magazziniere": "Armazenista",
+  "capannone.riordino.sotto": "Abaixo",
+  "capannone.riordino.ordina": "Pedir"
 }

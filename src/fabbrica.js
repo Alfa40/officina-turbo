@@ -27,7 +27,7 @@ const C = N.capannone
 const K = creaCatena(C)
 const V = (x, y, z = 0) => new T.Vector3(x, z, -y) // dal disegno di Blender (y verso il fondo) alla scena
 const lavorano = () => G.macchine.filter((m) => !m.edificio)
-const G = { soldi: C.soldi, gemme: 0, terreni: { nord: false, est: false }, ob: {}, sf: {}, punti: 0, speciali: [], inCorso: 0, prossimoSpeciale: 0, mat: { ...C.scorteIniziali }, ordini: [], storia: [], tot: { fatti: 0, venduti: 0, ruote: {}, stelle: {} }, alSecondo: 0, macchine: [], operai: [], pila: [], venduto: 0, furgoni: [], prenotati: 0, consegne: { spazio: 1, velocita: 1, camion: 1, grandi: 1 }, guida: 0, tut: 0, tutN: 0, tutNFatto: false, tutO: 0, tutOFatto: false, bac: { muro: 'nord', t: 0 }, suB: null, sug: null, rifaiMini: false, tutFlag: {}, tutFatto: false, quant: 1, arrivano: 0, su: null, nastroModo: false, disegno: null, scorta: 0 }
+const G = { soldi: C.soldi, gemme: 0, terreni: { nord: false, est: false }, ob: {}, sf: {}, punti: 0, speciali: [], inCorso: 0, prossimoSpeciale: 0, mat: { ...C.scorteIniziali }, magazziniere: false, auto: {}, ordini: [], storia: [], tot: { fatti: 0, venduti: 0, ruote: {}, stelle: {} }, alSecondo: 0, macchine: [], operai: [], pila: [], venduto: 0, furgoni: [], prenotati: 0, consegne: { spazio: 1, velocita: 1, camion: 1, grandi: 1 }, guida: 0, tut: 0, tutN: 0, tutNFatto: false, tutO: 0, tutOFatto: false, bac: { muro: 'nord', t: 0 }, suB: null, sug: null, rifaiMini: false, tutFlag: {}, tutFatto: false, quant: 1, arrivano: 0, su: null, nastroModo: false, disegno: null, scorta: 0 }
 let S, Z, mano
 // consegne: ogni voce ha dei livelli (valori e prezzi in dati.json → consegne)
 const CS = C.consegne
@@ -1372,6 +1372,67 @@ function creaOperaio() {
   return { g, P, altezza: corpo.position.y }
 }
 
+// ---------- magazziniere: si assume dal livello 5, sta vicino al magazzino e riordina da solo i materiali scelti ----------
+let magazziniere = null
+function mettiMagazziniere() {
+  if (magazziniere) return
+  const { g, P, altezza } = creaOperaio()
+  S.scena.add(g)
+  magazziniere = { g, P, altezza, t: 0, fase: 0, stato: 'aspetta', mossa: 0 }
+}
+function animaMagazziniere(dt) {
+  const m = ED.magazzino
+  if (!magazziniere || !m) return
+  magazziniere.g.visible = !m.su
+  if (m.su) return
+  magazziniere.g.position.copy(P3(puntoMacchina(m, m.c > 0 ? m.c - 1 : m.c + 1, 0)))
+  magazziniere.g.rotation.y = m.angolo
+  magazziniere.t += dt
+  posa(magazziniere, dt)
+}
+function assumiMagazziniere() {
+  if (G.magazziniere || !sbloccato(C.riordino.livello) || !paga(C.riordino.prezzo)) return false
+  G.magazziniere = true
+  mettiMagazziniere()
+  suona.bene()
+  salva()
+  return true
+}
+// regola di un materiale: acceso, sotto quanti pezzi riordina, quanti ne ordina (i numeri di partenza sono una parte della scorta massima)
+function autoRegola(k) {
+  const max = livelloMag().scorta
+  const a = G.auto[k] || {}
+  const R = C.riordino
+  return { on: !!a.on, sotto: Math.min(max, a.sotto ?? Math.max(1, Math.round(max * R.sotto))), quanto: Math.min(max, a.quanto ?? Math.max(1, Math.round(max * R.quanto))) }
+}
+function autoCambia(k, campo, verso) {
+  const a = { ...autoRegola(k) }
+  const max = livelloMag().scorta
+  const passo = Math.max(1, Math.round(max * C.riordino.passo))
+  if (campo === 'on') a.on = !a.on
+  else a[campo] = Math.max(1, Math.min(max, a[campo] + verso * passo))
+  G.auto[k] = a
+  salva()
+}
+const inArrivoDi = (k) => G.ordini.filter((o) => o.k === k).reduce((n, o) => n + o.n, 0)
+// ogni secondo: sotto la soglia ordina la quantità scelta, al prezzo normale; senza monete o con il magazzino pieno aspetta in silenzio
+function riordina() {
+  if (!G.magazziniere || !caricato || G.guida < 3 || tut?.attivo()) return
+  const max = livelloMag().scorta
+  for (const k of tipiMag()) {
+    if (!sbloccato(C.materiali[k].livello)) continue
+    const a = autoRegola(k)
+    const ho = (G.mat[k] || 0) + inArrivoDi(k)
+    if (!a.on || ho >= a.sotto) continue
+    const q = Math.min(a.quanto, max - ho)
+    const costo = C.materiali[k].prezzo * q
+    if (q < 1 || G.soldi < costo) continue
+    G.soldi -= costo
+    conti()
+    G.ordini.push({ k, n: q })
+  }
+}
+
 const PORTA_UFFICIO = { x: 7.35, y: 8.7 }
 function assumi(m, giaQui) {
   const { g, P, altezza } = creaOperaio()
@@ -2027,7 +2088,7 @@ function statoDaSalvare() {
   // i materiali sui rulli contano come scorta
   const mat = { ...G.mat }
   for (const n of nastri) if (n.mat) for (const x of n.pezzi) mat[x.p.k] = (mat[x.p.k] || 0) + 1
-  return { v: N.versioneSalvataggio, quando: ora, soldi, gemme: G.gemme, terreni: G.terreni, ob: G.ob, sf: G.sf, punti: G.punti, mat, ordini: G.ordini, scorta: G.scorta, venduto: G.venduto,
+  return { v: N.versioneSalvataggio, quando: ora, soldi, gemme: G.gemme, terreni: G.terreni, ob: G.ob, sf: G.sf, punti: G.punti, mat, magazziniere: G.magazziniere, auto: G.auto, ordini: G.ordini, scorta: G.scorta, venduto: G.venduto,
     guida: G.guida, tut: G.tut, tutN: G.tutN, tutNFatto: G.tutNFatto, tutO: G.tutO, tutOFatto: G.tutOFatto, bac: G.bac, sug: G.sug, rifaiMini: G.rifaiMini, tutFlag: G.tutFlag, tutFatto: G.tutFatto, quant: G.quant, alSecondo: G.alSecondo, consegne: G.consegne, tot: G.tot, storia: G.storia, speciali: G.speciali, inCorso: G.inCorso, prossimoSpeciale: G.prossimoSpeciale, pila: G.pila.map(pz), macchine,
     nastri: G.su && !G.su.nuovo ? [] : nastri.map((n) => ({ id: n.id, padre: n.padre?.id || 0, fonde: n.fondeIn?.id || 0, k: n.k || 0, da: n.da.id, a: n.a === SPIAZZO ? 0 : n.a.id, celle: n.celle, fine: n.fine, colDa: n.colDa })) }
 }
@@ -2198,6 +2259,9 @@ function ripristina(st) {
     }
   }
   creaEdifici()
+  G.magazziniere = !!st.magazziniere
+  G.auto = st.auto || {}
+  if (G.magazziniere) mettiMagazziniere()
   const nuovi = new Map() // nastri salvati (id vecchio) → nastri rifatti, per i rami
   for (const n of st.nastri || []) {
     const da = perId.get(n.da)
@@ -2383,6 +2447,7 @@ function ogniFotogramma(dt) {
   mov.passo(dt)
   muoviNastri(dt)
   for (const o of G.operai) animaOperaio(o, dt)
+  animaMagazziniere(dt)
   bacheca3d?.anima(dt, tempo)
   terreni?.anima(S.camera)
   muoviFurgone(dt)
@@ -2465,7 +2530,7 @@ try {
   OB = creaObiettivi({ C, G, livello: livelloOra, lavorano })
   tut = creaTutorial({ G, C, TX, lavorano, avviso, suona, salva, conti, livello: livelloOra })
   SC = creaSchermate({ segna: (k) => tut?.segna(k), tutAttivo: () => !!tut?.attivo(), tutRiavvia: () => tut.riavvia(), suoniAccesi, cambiaSuoni, vibraAccesa, cambiaVibra, azzera, C, K, G, TX, FIN, OB, mostraPremio, compra, conti, aggiornaBacheca, moneta: MONETA, corto, tasto, puoiAMano, entraAMano, sbloccato, paga, salva, assumi, modoNastro, solleva, aggiornaSegni, ED,
-    livelloMag, tipiMag, cambiaModello, compraTerreno, suona, accettaOrdine, continuaOrdine, pagaOrdine, valoreSpeciale: (p) => Math.round(K.valore(p) * C.speciali.paga * bonusCamion()), valorePrevisto, stradaOrdine, iconaOrdine, avviso, nuovaMacchina, materialiPer, iconaRuota })
+    assumiMagazziniere, autoRegola, autoCambia, livelloMag, tipiMag, cambiaModello, compraTerreno, suona, accettaOrdine, continuaOrdine, pagaOrdine, valoreSpeciale: (p) => Math.round(K.valore(p) * C.speciali.paga * bonusCamion()), valorePrevisto, stradaOrdine, iconaOrdine, avviso, nuovaMacchina, materialiPer, iconaRuota })
   caricato = true
   tut.aggiorna()
   tut.mostra()
@@ -2475,6 +2540,7 @@ try {
   $('#livello').onclick = () => { sveglia(); if (G.guida < 3) return; suona.tac(); SC.fabbrica() }
   segnaSpeciale()
   setInterval(() => { controllaSpeciale(); salva() }, 10000)
+  setInterval(riordina, 1000)
   setInterval(mostraAiuto, 2000)
   aggiornaBacheca()
   setInterval(aggiornaBacheca, 1500)

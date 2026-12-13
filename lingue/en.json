@@ -306,5 +306,10 @@
   "capannone.suggerimento.tornio": "New: the lathe. Open it from the office.",
   "capannone.suggerimento.lingotto": "New: ingots. Order them in the warehouse.",
   "capannone.suggerimento.gommatrice": "New: the tyre maker. Open it from the office.",
-  "capannone.suggerimento.mescola": "New: rubber mix. Order it in the warehouse."
+  "capannone.suggerimento.mescola": "New: rubber mix. Order it in the warehouse.",
+  "capannone.suggerimento.riordino": "New: the storekeeper. Hire him in the warehouse.",
+  "capannone.scheda.auto": "Auto",
+  "capannone.magazziniere": "Storekeeper",
+  "capannone.riordino.sotto": "Below",
+  "capannone.riordino.ordina": "Order"
 }

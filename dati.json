@@ -293,6 +293,7 @@
     ],
     "inCasa": 1.15,
     "grezzoValore": 0.9,
+    "riordino": { "livello": 5, "prezzo": 2000, "passo": 0.1, "sotto": 0.25, "quanto": 0.5 },
     "lega": 1.7,
     "stelle": {
       "1": 0.6,
@@ -1106,6 +1107,7 @@
     "suggerimenti": [
       { "id": "fuoristrada", "tipo": "ruota", "cosa": "fuoristrada", "livello": 3 },
       { "id": "saldatrice", "tipo": "macchina", "cosa": "saldatrice", "livello": 4 },
+      { "id": "riordino", "tipo": "materiale", "cosa": "riordino", "livello": 5 },
       { "id": "pressa", "tipo": "macchina", "cosa": "pressa", "livello": 6 },
       { "id": "lamiera", "tipo": "materiale", "cosa": "lamiera", "livello": 6 },
       { "id": "verniciatura", "tipo": "macchina", "cosa": "verniciatura", "livello": 9 },
