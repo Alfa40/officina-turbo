@@ -48,9 +48,9 @@ export function creaSchermate(X) {
     const posato = (j) => lavorano().some((x) => x.nome === j)
     const chipC = ([j]) => `<span class="chip${posato(j) ? '' : ' manca'}">${imm(`img/macchina-${j}.webp`)}<small>${TX.macchine[j]}</small></span>`
     const collegati = () => {
-      const ingressi = [...k.entra, ...(k.oppure ? [k.oppure] : [])]
+      const ingressi = [...k.entra, ...[].concat(k.oppure || [])]
       const prima = Object.entries(C.macchine).filter(([j, x]) => j !== m.nome && ingressi.includes(x.esce))
-      const mat = [...new Set([k.usa, k.oppure].filter((x) => x && C.materiali[x]))].map((x) => `<span class="chip">${imm(`img/materiale-${x}.webp`)}<small>${TX.materiali[x]}</small></span>`)
+      const mat = [...new Set([k.usa, ...[].concat(k.oppure || [])].filter((x) => x && C.materiali[x]))].map((x) => `<span class="chip">${imm(`img/materiale-${x}.webp`)}<small>${TX.materiali[x]}</small></span>`)
       const dopo = Object.entries(C.macchine).filter(([j, x]) => j !== m.nome && x.entra.includes(k.esce))
       return `<div class="titoletto">${TX.tecnica.prima}</div><div class="catena">${mat.join('')}${prima.map(chipC).join('')}</div>
         <div class="titoletto">${TX.tecnica.dopo}</div><div class="catena">${dopo.map(chipC).join('')}<span class="chip">${ICO.camion}<small>${TX.tecnica.camion}</small></span></div>`
@@ -59,7 +59,7 @@ export function creaSchermate(X) {
       const [cl, testo] = statoDi(m)
       const r = reali(m)
       const teorico = 60 / durata(m)
-      const da = k.entra.length ? k.entra.map(stadio).join(' / ') : [k.usa, k.oppure].filter(Boolean).map((x) => TX.materiali[x]).join(' / ')
+      const da = k.entra.length ? k.entra.map(stadio).join(' / ') : [k.usa, ...[].concat(k.oppure || [])].filter(Boolean).map((x) => TX.materiali[x]).join(' / ')
       const mat = X.materialiPer(m).map((x) => barra(TX.materiali[x], (m.mat[x] || 0) / C.porta, `${m.mat[x] || 0} · ${G.mat[x] || 0}`, true)).join('')
       return `<div class="stato ${cl}"><i></i>${testo}</div>
         <div class="numeri">${tile(ICO.tempo, `${fmt(durata(m))} ${TX.ui.secondi}`, TX.ui.tempoPezzo)}${tile(ICO.ritmo, fmt(r), TX.ui.alMinuto)}
@@ -252,9 +252,9 @@ export function creaSchermate(X) {
     const m = C.macchine[k]
     const tt2 = TX.tecnica
     X.segna?.(`tecnica:${k}`)
-    const ingressi = [...m.entra, ...(m.oppure ? [m.oppure] : [])]
+    const ingressi = [...m.entra, ...[].concat(m.oppure || [])]
     const prima = Object.entries(C.macchine).filter(([j, x]) => j !== k && ingressi.includes(x.esce))
-    const materiali = [...new Set([m.usa, m.oppure].filter((x) => x && C.materiali[x]))]
+    const materiali = [...new Set([m.usa, ...[].concat(m.oppure || [])].filter((x) => x && C.materiali[x]))]
     const dopo = Object.entries(C.macchine).filter(([j, x]) => j !== k && x.entra.includes(m.esce))
     const chipM = ([j]) => `<button class="chip" data-az="tecnica" data-v="${j}">${imm(`img/macchina-${j}.webp`)}<small>${TX.macchine[j]}</small></button>`
     const chipX = (x) => `<span class="chip">${imm(`img/materiale-${x}.webp`)}<small>${TX.materiali[x]}</small></span>`

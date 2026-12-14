@@ -151,7 +151,7 @@
         "entra": [
           "grezzo"
         ],
-        "oppure": "cerchio",
+        "oppure": "grezzo",
         "esce": "cerchio"
       },
       "verniciatura": {
@@ -207,6 +207,78 @@
         "livello": 21,
         "entra": [],
         "usa": "mescola",
+        "esce": "gommaGrezza"
+      },
+      "fonderia": {
+        "misura": "medio",
+        "prezzo": 90000,
+        "tempo": 6,
+        "scala": 1.1,
+        "livello": 35,
+        "entra": [],
+        "usa": "ghisa",
+        "esce": "discoGrezzo"
+      },
+      "rettifica": {
+        "misura": "medio",
+        "prezzo": 35000,
+        "tempo": 5,
+        "scala": 1.1,
+        "livello": 28,
+        "entra": [
+          "discoGrezzo"
+        ],
+        "esce": "disco",
+        "oppure": "discoGrezzo"
+      },
+      "pastiglie": {
+        "misura": "medio",
+        "prezzo": 130000,
+        "tempo": 5,
+        "scala": 1.1,
+        "livello": 40,
+        "entra": [],
+        "usa": "ferodo",
+        "esce": "pastCruda"
+      },
+      "cottura": {
+        "misura": "medio",
+        "prezzo": 60000,
+        "tempo": 6,
+        "scala": 1.1,
+        "livello": 31,
+        "entra": [
+          "pastCruda"
+        ],
+        "esce": "pastiglia",
+        "oppure": "pastCruda"
+      },
+      "montaggio": {
+        "misura": "grande",
+        "prezzo": 20000,
+        "tempo": 7,
+        "scala": 1.3,
+        "livello": 25,
+        "entra": [
+          "disco",
+          "pastiglia"
+        ],
+        "tutti": true,
+        "esce": "freno",
+        "oppure": [
+          "disco",
+          "pastiglia"
+        ]
+      },
+      "rifilatrice": {
+        "misura": "medio",
+        "prezzo": 30000,
+        "tempo": 4,
+        "scala": 1.1,
+        "livello": 19,
+        "entra": [
+          "gommaGrezza"
+        ],
         "esce": "gomma"
       }
     },
@@ -219,7 +291,13 @@
       "montata": 100,
       "equilibrata": 140,
       "imballata": 185,
-      "gomma": 30
+      "gomma": 30,
+      "discoGrezzo": 60,
+      "disco": 130,
+      "pastCruda": 45,
+      "pastiglia": 110,
+      "freno": 420,
+      "gommaGrezza": 15
     },
     "attesa": 3,
     "spiazzo": 8,
@@ -289,11 +367,23 @@
       "smontagomme",
       "equilibratrice",
       "imballo",
-      "gommatrice"
+      "gommatrice",
+      "rifilatrice",
+      "fonderia",
+      "rettifica",
+      "pastiglie",
+      "cottura",
+      "montaggio"
     ],
     "inCasa": 1.15,
     "grezzoValore": 0.9,
-    "riordino": { "livello": 5, "prezzo": 2000, "passo": 0.1, "sotto": 0.25, "quanto": 0.5 },
+    "riordino": {
+      "livello": 5,
+      "prezzo": 2000,
+      "passo": 0.1,
+      "sotto": 0.25,
+      "quanto": 0.5
+    },
     "lega": 1.7,
     "stelle": {
       "1": 0.6,
@@ -305,11 +395,13 @@
     "materiali": {
       "cerchio": {
         "prezzo": 22.5,
-        "livello": 1
+        "livello": 1,
+        "daMacchina": "saldatrice"
       },
       "gomma": {
         "prezzo": 30,
-        "livello": 1
+        "livello": 1,
+        "daMacchina": "rifilatrice"
       },
       "lamiera": {
         "prezzo": 7,
@@ -326,6 +418,44 @@
       "mescola": {
         "prezzo": 9,
         "livello": 21
+      },
+      "ghisa": {
+        "prezzo": 12,
+        "livello": 35
+      },
+      "ferodo": {
+        "prezzo": 10,
+        "livello": 40
+      },
+      "grezzo": {
+        "prezzo": 12,
+        "livello": 4,
+        "daMacchina": "pressa"
+      },
+      "gommaGrezza": {
+        "prezzo": 16,
+        "livello": 19,
+        "daMacchina": "gommatrice"
+      },
+      "disco": {
+        "prezzo": 85,
+        "livello": 25,
+        "daMacchina": "rettifica"
+      },
+      "pastiglia": {
+        "prezzo": 65,
+        "livello": 25,
+        "daMacchina": "cottura"
+      },
+      "discoGrezzo": {
+        "prezzo": 40,
+        "livello": 28,
+        "daMacchina": "fonderia"
+      },
+      "pastCruda": {
+        "prezzo": 30,
+        "livello": 31,
+        "daMacchina": "pastiglie"
       }
     },
     "ordina": 4,
@@ -542,7 +672,8 @@
         },
         "gomma": {
           "strada": [
-            "gommatrice"
+            "gommatrice",
+            "rifilatrice"
           ],
           "peso": 2
         },
@@ -622,47 +753,36 @@
             "prezzo": 0,
             "scorta": 30,
             "misura": 0,
-            "tipi": [
-              "cerchio",
-              "gomma"
-            ]
+            "tipi": []
           },
           {
             "prezzo": 1200,
             "scorta": 45,
-            "misura": 0,
-            "tipi": [
-              "lamiera"
-            ]
+            "misura": 1,
+            "tipi": []
           },
           {
             "prezzo": 3000,
             "scorta": 60,
-            "misura": 0,
-            "tipi": [
-              "vernice"
-            ]
+            "misura": 1,
+            "tipi": []
           },
           {
             "prezzo": 7000,
             "scorta": 90,
-            "misura": 1,
-            "tipi": [
-              "lingotto"
-            ]
+            "misura": 2,
+            "tipi": []
           },
           {
             "prezzo": 15000,
             "scorta": 120,
-            "misura": 1,
-            "tipi": [
-              "mescola"
-            ]
+            "misura": 2,
+            "tipi": []
           },
           {
             "prezzo": 30000,
             "scorta": 160,
-            "misura": 1,
+            "misura": 2,
             "tipi": []
           },
           {
@@ -1102,22 +1222,174 @@
       "muro": 0.26,
       "altezza": 1.9,
       "fascia": 3,
-      "finestre": [[-6.9, -5.3], [5.8, 7.4]]
+      "finestre": [
+        [
+          -6.9,
+          -5.3
+        ],
+        [
+          5.8,
+          7.4
+        ]
+      ]
     },
     "suggerimenti": [
-      { "id": "fuoristrada", "tipo": "ruota", "cosa": "fuoristrada", "livello": 3 },
-      { "id": "saldatrice", "tipo": "macchina", "cosa": "saldatrice", "livello": 4 },
-      { "id": "riordino", "tipo": "materiale", "cosa": "riordino", "livello": 5 },
-      { "id": "pressa", "tipo": "macchina", "cosa": "pressa", "livello": 6 },
-      { "id": "lamiera", "tipo": "materiale", "cosa": "lamiera", "livello": 6 },
-      { "id": "verniciatura", "tipo": "macchina", "cosa": "verniciatura", "livello": 9 },
-      { "id": "vernice", "tipo": "materiale", "cosa": "vernice", "livello": 9 },
-      { "id": "imballo", "tipo": "macchina", "cosa": "imballo", "livello": 11 },
-      { "id": "forno", "tipo": "macchina", "cosa": "forno", "livello": 14 },
-      { "id": "lingotto", "tipo": "materiale", "cosa": "lingotto", "livello": 14 },
-      { "id": "tornio", "tipo": "macchina", "cosa": "tornio", "livello": 17 },
-      { "id": "gommatrice", "tipo": "macchina", "cosa": "gommatrice", "livello": 21 },
-      { "id": "mescola", "tipo": "materiale", "cosa": "mescola", "livello": 21 }
+      {
+        "id": "fuoristrada",
+        "tipo": "ruota",
+        "cosa": "fuoristrada",
+        "livello": 3
+      },
+      {
+        "id": "saldatrice",
+        "tipo": "macchina",
+        "cosa": "saldatrice",
+        "livello": 4
+      },
+      {
+        "id": "grezzo",
+        "tipo": "materiale",
+        "cosa": "grezzo",
+        "livello": 4
+      },
+      {
+        "id": "riordino",
+        "tipo": "materiale",
+        "cosa": "riordino",
+        "livello": 5
+      },
+      {
+        "id": "pressa",
+        "tipo": "macchina",
+        "cosa": "pressa",
+        "livello": 6
+      },
+      {
+        "id": "lamiera",
+        "tipo": "materiale",
+        "cosa": "lamiera",
+        "livello": 6
+      },
+      {
+        "id": "verniciatura",
+        "tipo": "macchina",
+        "cosa": "verniciatura",
+        "livello": 9
+      },
+      {
+        "id": "vernice",
+        "tipo": "materiale",
+        "cosa": "vernice",
+        "livello": 9
+      },
+      {
+        "id": "imballo",
+        "tipo": "macchina",
+        "cosa": "imballo",
+        "livello": 11
+      },
+      {
+        "id": "forno",
+        "tipo": "macchina",
+        "cosa": "forno",
+        "livello": 14
+      },
+      {
+        "id": "lingotto",
+        "tipo": "materiale",
+        "cosa": "lingotto",
+        "livello": 14
+      },
+      {
+        "id": "tornio",
+        "tipo": "macchina",
+        "cosa": "tornio",
+        "livello": 17
+      },
+      {
+        "id": "rifilatrice",
+        "tipo": "macchina",
+        "cosa": "rifilatrice",
+        "livello": 19
+      },
+      {
+        "id": "gommaGrezza",
+        "tipo": "materiale",
+        "cosa": "gommaGrezza",
+        "livello": 19
+      },
+      {
+        "id": "gommatrice",
+        "tipo": "macchina",
+        "cosa": "gommatrice",
+        "livello": 21
+      },
+      {
+        "id": "mescola",
+        "tipo": "materiale",
+        "cosa": "mescola",
+        "livello": 21
+      },
+      {
+        "id": "montaggio",
+        "tipo": "macchina",
+        "cosa": "montaggio",
+        "livello": 25
+      },
+      {
+        "id": "disco",
+        "tipo": "materiale",
+        "cosa": "disco",
+        "livello": 25
+      },
+      {
+        "id": "rettifica",
+        "tipo": "macchina",
+        "cosa": "rettifica",
+        "livello": 28
+      },
+      {
+        "id": "discoGrezzo",
+        "tipo": "materiale",
+        "cosa": "discoGrezzo",
+        "livello": 28
+      },
+      {
+        "id": "cottura",
+        "tipo": "macchina",
+        "cosa": "cottura",
+        "livello": 31
+      },
+      {
+        "id": "pastCruda",
+        "tipo": "materiale",
+        "cosa": "pastCruda",
+        "livello": 31
+      },
+      {
+        "id": "fonderia",
+        "tipo": "macchina",
+        "cosa": "fonderia",
+        "livello": 35
+      },
+      {
+        "id": "ghisa",
+        "tipo": "materiale",
+        "cosa": "ghisa",
+        "livello": 35
+      },
+      {
+        "id": "pastiglie",
+        "tipo": "macchina",
+        "cosa": "pastiglie",
+        "livello": 40
+      },
+      {
+        "id": "ferodo",
+        "tipo": "materiale",
+        "cosa": "ferodo",
+        "livello": 40
+      }
     ],
     "tutorial": {
       "premio": {

@@ -121,7 +121,7 @@ function fabbisognoOrdine(o) {
   stradaOrdine(o).map(macchinaDi).forEach((x, i) => {
     const k = C.macchine[x.nome]
     if (k.usa) serve[k.usa] = (serve[k.usa] || 0) + resta
-    if (i === 0 && k.oppure) serve[k.oppure] = (serve[k.oppure] || 0) + Math.max(0, resta - x.entrata.length)
+    if (i === 0) for (const o of oppureDi(k)) if (!prodottoDaMacchina(o)) serve[o] = (serve[o] || 0) + Math.max(0, resta - x.entrata.length)
   })
   return serve
 }
@@ -585,12 +585,13 @@ const piano2d = (v) => ({ x: v.x, y: -v.z })
 // il macchinario dopo per questo pezzo (fra quelli con l'operaio); se non c'è, il pezzo va allo spiazzo e si vende
 function dopo(m, stadio) {
   const c = K.prossimo(m, stadio, G.macchine.filter((x) => x.operaio && !x.su))
-  return c.find(haPosto) || c[0] || null
+  return c.find((x) => haPosto(x, 0, stadio)) || c[0] || null
 }
 // aspetto del pezzo: cerchio (grezzo, saldato, verniciato, in lega), ruota con la gomma, scatola, gomma da sola
+const PILA_FRENI = { gommaGrezza: 'gomma-grezza-pila', discoGrezzo: 'disco-grezzo-pila', disco: 'disco-pila', pastCruda: 'pastiglia-cruda-pila', pastiglia: 'pastiglia-pila', freno: 'freno-pila' }
 const TINTE = { grezzo: 0x6f6a64, colato: 0x8d8a84, lega: 0xe4e7ea, verniciato: 0x2e3238 }
 function modelloPezzo(p) {
-  const nome = p.stadio === 'imballata' ? 'scatola-pila' : p.stadio === 'gomma' ? 'gomma-pila' : ['montata', 'equilibrata'].includes(p.stadio) ? 'ruota-pila' : 'cerchio-pila'
+  const nome = PILA_FRENI[p.stadio] || (p.stadio === 'imballata' ? 'scatola-pila' : p.stadio === 'gomma' ? 'gomma-pila' : ['montata', 'equilibrata'].includes(p.stadio) ? 'ruota-pila' : 'cerchio-pila')
   const o = Z.pezzi[nome].clone()
   const tinta = p.stadio === 'verniciato' || p.verniciato ? TINTE.verniciato : p.tipo === 'lega' && p.stadio !== 'colato' ? TINTE.lega : TINTE[p.stadio]
   if (tinta != null) o.traverse((x) => { if (x.isMesh && /cerchio/.test(x.material.name)) { x.material = x.material.clone(); x.material.color.setHex(tinta) } })
@@ -639,12 +640,12 @@ const PILA_BANCALE = (i) => {
   return V(Z.misure.bancale[0] + PILE_X[k], Z.misure.bancale[1] + PILE_Y[Math.floor(p / PILE_X.length) % PILE_Y.length], (k < 2 && p < 2 ? 0.122 : 0.012) + (i % 4) * 0.196)
 }
 const PILA_TAVOLO = (p, i) => P3(p, 0.77 + i * 0.2)
-const haPosto = (d, via = 0) => d === SPIAZZO ? G.pila.length + G.arrivano < capSpiazzo() : d.entrata.filter((x) => (x.via || 0) === via).length + (via ? d.arrivano2 : d.arrivano) < C.attesa
+const haPosto = (d, via = 0, stadio) => d === SPIAZZO ? G.pila.length + G.arrivano < capSpiazzo() : d.entrata.filter((x) => (x.via || 0) === via && (!C.macchine[d.nome]?.tutti || x.stadio === stadio)).length + (via ? d.arrivano2 : d.arrivano) < C.attesa
 function prenota(d, via = 0) { if (d === SPIAZZO) G.arrivano++; else if (via) d.arrivano2++; else d.arrivano++ }
 function disdici(d, via = 0) { if (d === SPIAZZO) G.arrivano--; else if (via) d.arrivano2--; else d.arrivano-- }
 function consegna(pezzo, d, via = 0) {
   const da = pezzo.o.getWorldPosition(new T.Vector3())
-  if (d === SPIAZZO && pezzo.stadio === 'gomma') {
+  if (d === SPIAZZO && (pezzo.stadio === 'gomma' || pezzo.stadio === 'gommaGrezza')) { // la gomma grezza senza rifilatrice va in magazzino come gomma
     disdici(d)
     S.scena.add(pezzo.o)
     const a = P3(portaMagazzino(), 0.6)
@@ -657,8 +658,9 @@ function consegna(pezzo, d, via = 0) {
   }
   const lista = d === SPIAZZO ? G.pila : d.entrata
   if (via && d.tav?.entrata2 == null) via = 0
-  const quanti = d === SPIAZZO ? lista.length : lista.filter((x) => (x.via || 0) === via).length
+  const quanti = d === SPIAZZO ? lista.length : lista.filter((x) => (x.via || 0) === via && (!C.macchine[d.nome].tutti || x.stadio === pezzo.stadio)).length
   const a = d === SPIAZZO ? PILA_BANCALE(quanti) : PILA_TAVOLO(posTavolo(d, via ? 'entrata2' : 'entrata'), quanti)
+  if (d !== SPIAZZO) a.x += latoPila(d, pezzo)
   disdici(d, via)
   if (d === SPIAZZO) ultimoPezzo = Date.now()
   else pezzo.via = via
@@ -731,12 +733,37 @@ function inPiediPer(m, chi) {
   for (let k = col + s; k !== m.c; k += s) if (k !== m.tav.entrata && k !== m.tav.entrata2 && k !== m.tav.uscita) return puntoMacchina(m, k, 0)
   return m.lavoratore
 }
+// materiali comprati che il macchinario può usare al posto del pezzo in entrata (uno, o più di uno per i macchinari "tutti")
+const oppureDi = (k) => [].concat(k.oppure || [])
+// macchinari "tutti" (il montaggio): per ogni tipo di pezzo, il pezzo sul tavolino o il materiale comprato; null se ne manca uno
+function mistoTutti(m, mano) {
+  const k = C.macchine[m.nome]
+  const pezzi = []
+  const mat = []
+  for (const st of k.entra) {
+    const t = m.entrata.filter((x) => x.stadio === st)
+    const x = mano ? t.find((y) => y.aMano) || t[0] : t.find((y) => !y.aMano)
+    if (x) pezzi.push(x)
+    else if (oppureDi(k).includes(st) && (mano ? haMateriale(m, st) : m.mat[st] > 0)) mat.push(st)
+    else return null
+  }
+  return { pezzi, mat }
+}
+// pezzi in entrata da lavorare adesso: uno solo, oppure (macchinari con "tutti", il montaggio) uno per ogni tipo richiesto; [] se non ci sono
+function ingressi(m, mano) {
+  const k = C.macchine[m.nome]
+  if (k.tutti) return mistoTutti(m, mano)?.pezzi || []
+  const i = mano ? Math.max(0, m.entrata.findIndex((x) => x.aMano)) : m.entrata.findIndex((x) => !x.aMano)
+  return i >= 0 && m.entrata[i] ? [m.entrata[i]] : []
+}
+// i pezzi di tipi diversi sullo stesso tavolino stanno in due pile vicine
+const latoPila = (m, x) => { const k = C.macchine[m.nome]; return k.tutti ? (k.entra.indexOf(x.stadio) - (k.entra.length - 1) / 2) * 0.32 : 0 }
 // pile rifatte dopo che un pezzo è stato tolto da sotto (il primo arrivato esce per primo)
 function rifaiPila(m, chi = 'uscita') {
   if (chi === 'entrata' || chi === 'entrata2') {
     for (const v of [0, 1]) {
       const p = posTavolo(m, v ? 'entrata2' : 'entrata') || posTavolo(m, 'entrata')
-      if (p) m.entrata.filter((x) => (x.via || 0) === v).forEach((x, i) => { if (x.o.parent === S.scena) x.o.position.copy(PILA_TAVOLO(p, i)) })
+      if (p) { const l = m.entrata.filter((x) => (x.via || 0) === v); l.forEach((x, i) => { if (x.o.parent === S.scena) { x.o.position.copy(PILA_TAVOLO(p, l.slice(0, i).filter((y) => y.stadio === x.stadio || !C.macchine[m.nome].tutti).length)); x.o.position.x += latoPila(m, x) } }) }
     }
     return
   }
@@ -744,8 +771,8 @@ function rifaiPila(m, chi = 'uscita') {
   if (p) m[chi].forEach((x, i) => { if (x.o.parent === S.scena) x.o.position.copy(PILA_TAVOLO(p, i)) })
 }
 // ---------- magazzino dei materiali sullo spiazzo: pile per tipo, il camion li porta ----------
-const MODELLO_MAT = { cerchio: 'cerchio-pila', gomma: 'gomma-pila', lamiera: 'lamiera-pila', vernice: 'vernice-pila', lingotto: 'lingotto-pila', mescola: 'mescola-pila' }
-const ALTO_MAT = { cerchio: 0.19, gomma: 0.195, lamiera: 0.016, vernice: 0.2, lingotto: 0.08, mescola: 0.1 }
+const MODELLO_MAT = { cerchio: 'cerchio-pila', gomma: 'gomma-pila', lamiera: 'lamiera-pila', vernice: 'vernice-pila', lingotto: 'lingotto-pila', mescola: 'mescola-pila', ghisa: 'ghisa-pila', ferodo: 'ferodo-pila', grezzo: 'grezzo-pila', gommaGrezza: 'gomma-grezza-pila', disco: 'disco-pila', pastiglia: 'pastiglia-pila', discoGrezzo: 'disco-grezzo-pila', pastCruda: 'pastiglia-cruda-pila' }
+const ALTO_MAT = { cerchio: 0.19, gomma: 0.195, lamiera: 0.016, vernice: 0.2, lingotto: 0.08, mescola: 0.1, ghisa: 0.09, ferodo: 0.1, grezzo: 0.19, gommaGrezza: 0.195, disco: 0.06, pastiglia: 0.1, discoGrezzo: 0.06, pastCruda: 0.1 }
 function modelloMateriale(k) {
   const o = Z.pezzi[MODELLO_MAT[k]].clone()
   o.position.set(0, -100, 0) // nasce fuori vista
@@ -757,8 +784,9 @@ let pileMat = null
 const postiPile = (m) => Array.from({ length: m.w }, (_, c) => c).filter((c) => c !== m.c && !(m.w % 2 === 0 && c === m.c + 1))
 const livelloMag = () => { const L = C.edifici.magazzino.livelli; return L[Math.min(ED.magazzino.livello, L.length) - 1] }
 // un materiale che un macchinario gia' posato produce da solo (cerchio dalla saldatrice, gomma dalla gommatrice) non si ordina e non si tiene piu' in magazzino
-const prodottoDaMacchina = (k) => G.macchine.some((m) => m.nome !== 'magazzino' && C.macchine[m.nome]?.esce === k && C.macchine[m.nome].oppure !== k && !(G.su && G.su.m === m))
-const tipiMag = () => { const L = C.edifici.magazzino.livelli; return L.slice(0, Math.min(ED.magazzino.livello, L.length)).flatMap((l) => l.tipi).filter((k) => !prodottoDaMacchina(k)) }
+const prodottoDaMacchina = (k) => { const d = C.materiali[k]?.daMacchina; return !!d && G.macchine.some((m) => m.nome === d && !(G.su && G.su.m === m)) }
+// un materiale si ordina da quando si sblocca il macchinario che lo usa (livello del materiale) finché non posi quello che lo produce
+const tipiMag = () => Object.keys(C.materiali).filter((k) => !prodottoDaMacchina(k))
 function rifaiMagazzino() {
   for (const o of pileMat || []) S.scena.remove(o)
   pileMat = []
@@ -1168,7 +1196,7 @@ function infoNastro(n) {
       if (!sotto.length) { stato = 'vuoto'; motivo = I.abbastanza } else if (sotto.every((x) => !(G.mat[x] > 0))) { stato = 'bloccato'; motivo = I.noMateriale } else { stato = 'vuoto'; motivo = I.niente }
     }
   } else if (!n.pezzi.length) { stato = 'vuoto'; motivo = I.niente } else if (primo.s >= n.ferma - 0.01) {
-    if (n.fondeIn) { stato = 'bloccato'; motivo = I.rulloPieno } else if (n.a !== SPIAZZO && n.a.su) { stato = 'bloccato'; motivo = I.inSposta } else if (!haPosto(n.a, n.via)) { stato = 'bloccato'; motivo = n.a === SPIAZZO ? I.bancalePieno : I.macchinaPiena }
+    if (n.fondeIn) { stato = 'bloccato'; motivo = I.rulloPieno } else if (n.a !== SPIAZZO && n.a.su) { stato = 'bloccato'; motivo = I.inSposta } else if (!haPosto(n.a, n.via, primo.p.stadio)) { stato = 'bloccato'; motivo = n.a === SPIAZZO ? I.bancalePieno : I.macchinaPiena }
   }
   const porta = n.mat ? materialiPer(n.a).map((x) => TX.materiali[x]).join(', ') : TX.stadi[C.macchine[n.da.nome]?.esce] || ''
   return { stato, motivo, da: nome(n.da), a: nome(fine.a), porta, sopra: `${n.pezzi.length}/${Math.floor(n.ferma / C.nastro.distanza) + 1}` }
@@ -1267,7 +1295,7 @@ function muoviNastri(dt) {
       }
       continue
     }
-    if (primo && primo.s >= n.ferma - 0.01 && (n.a === SPIAZZO || !n.a.su) && haPosto(n.a, n.via)) {
+    if (primo && primo.s >= n.ferma - 0.01 && (n.a === SPIAZZO || !n.a.su) && haPosto(n.a, n.via, primo.p.stadio)) {
       n.pezzi.shift()
       prenota(n.a, n.via)
       consegna(primo.p, n.a, n.via)
@@ -1483,7 +1511,7 @@ function decidi(o) {
   if (m.su) return [{ stato: 'aspetta', durata: 0.5 }]
   // senza nastro porta lui il pezzo finito al macchinario dopo (se ha posto) o allo spiazzo
   const d = m.nastro || !m.uscita.length ? null : dopo(m, m.uscita[0].stadio) || SPIAZZO
-  if (m.uscita.length && d && haPosto(d)) {
+  if (m.uscita.length && d && haPosto(d, 0, m.uscita[0].stadio)) {
     const piedi = inPiediPer(m, 'uscita')
     const lascia = d === SPIAZZO ? vicinoAlBancale() : inPiediPer(d, 'entrata')
     const andata = cammino(piedi, lascia)
@@ -1543,18 +1571,21 @@ function decidi(o) {
   }
   segnala(m, null)
   // lavora se il tavolino d'uscita ha posto e c'è da lavorare (pezzo in entrata o materiale)
-  const daEntrata = m.entrata.some((x) => !x.aMano) // i pezzi a mano li lavora solo il giocatore
-  if (m.uscita.length < C.attesa && (!K.conEntrata(m.nome) || daEntrata || k.oppure)) {
+  const daEntrata = ingressi(m, false).length > 0 // i pezzi a mano li lavora solo il giocatore
+  const misto = k.tutti ? mistoTutti(m, false) : null
+  if (m.uscita.length < C.attesa && (!K.conEntrata(m.nome) || daEntrata || (k.tutti ? misto : k.oppure))) {
     let dentro_ = null
     const c = []
-    const primoPezzo = m.entrata.find((x) => !x.aMano)
-    if (daEntrata) c.push(...alTavolo(o, primoPezzo.via && m.tav.entrata2 != null ? 'entrata2' : 'entrata', 'prende', () => { dentro_ = m.entrata.splice(m.entrata.findIndex((x) => !x.aMano), 1)[0]; if (dentro_) { S.scena.remove(dentro_.o); rifaiPila(m, 'entrata') } }))
-    else if (k.oppure) m.mat[k.oppure]--
+    const primoPezzo = ingressi(m, false)[0]
+    let altri = []
+    if (daEntrata) c.push(...alTavolo(o, primoPezzo.via && m.tav.entrata2 != null ? 'entrata2' : 'entrata', 'prende', () => { const ing = ingressi(m, false); for (const x of ing) { m.entrata.splice(m.entrata.indexOf(x), 1); S.scena.remove(x.o) } dentro_ = ing[0] || null; altri = ing.slice(1); if (dentro_) rifaiPila(m, 'entrata') }))
+    else if (!k.tutti && k.oppure) m.mat[oppureDi(k)[0]]--
+    if (misto) for (const st of misto.mat) m.mat[st]--
     if (k.usa) m.mat[k.usa]--
     c.push({ stato: 'lavora', durata: k.tempo / (1 + 0.15 * (m.livello - 1)) })
     c.push(...alTavolo(o, 'uscita', 'posa', () => {
       contaFatto(m)
-      const pezzo = K.lavora(m.nome, dentro_)
+      const pezzo = K.lavora(m.nome, dentro_, altri)
       pezzo.stelle = Math.min(pezzo.stelle, stelleOperaio(o))
       if (m.nome === 'smontagomme') pezzo.modello = K.modelloPer(m.modello, pezzo, livelloOra())
       if (m.nome === 'verniciatura') pezzo.verniciato = true
@@ -1575,7 +1606,9 @@ function puoiAMano(m, perOrd) {
   const k = C.macchine[m.nome]
   if (m.su || m.uscita.length >= C.attesa + 2) return false
   if (k.usa && !haMateriale(m, k.usa, perOrd)) return false
-  if (K.conEntrata(m.nome) && !m.entrata.length && !(k.oppure && haMateriale(m, k.oppure, perOrd))) return false
+  if (K.conEntrata(m.nome)) {
+    if (k.tutti) { if (!mistoTutti(m, true)) return false } else if (!m.entrata.length && !(k.oppure && haMateriale(m, oppureDi(k)[0], perOrd))) return false
+  }
   return true
 }
 function entraAMano(m) {
@@ -1630,9 +1663,12 @@ function elaboraAMano(r) {
   if (!m) return
   const k = C.macchine[m.nome]
   let dentro_ = null
-  if (m.entrata.length) { dentro_ = m.entrata.splice(Math.max(0, m.entrata.findIndex((x) => x.aMano)), 1)[0]; S.scena.remove(dentro_.o); rifaiPila(m, 'entrata') } else if (k.oppure) usaMateriale(m, k.oppure)
+  const misto = k.tutti ? mistoTutti(m, true) : null
+  const ing = misto ? misto.pezzi : ingressi(m, true)
+  if (ing.length) { for (const x of ing) { m.entrata.splice(m.entrata.indexOf(x), 1); S.scena.remove(x.o) } dentro_ = ing[0]; rifaiPila(m, 'entrata') } else if (!k.tutti && k.oppure) usaMateriale(m, oppureDi(k)[0])
+  if (misto) for (const st of misto.mat) usaMateriale(m, st)
   if (k.usa) usaMateriale(m, k.usa)
-  const pezzo = K.lavora(m.nome, dentro_)
+  const pezzo = K.lavora(m.nome, dentro_, ing.slice(1))
   pezzo.stelle = Math.max(1, Math.min(5, r.stelle))
   if (m.nome === 'smontagomme') pezzo.modello = r.modello || K.modelloPer(m.modello, pezzo, livelloOra())
   if (m.nome === 'verniciatura' || dentro_?.verniciato) pezzo.verniciato = true
@@ -1692,7 +1728,7 @@ function materialiPer(m) {
   const k = C.macchine[m.nome]
   const l = []
   if (k.usa) l.push(k.usa)
-  if (k.oppure && !m.entrata.length && !m.nastriIn.length) l.push(k.oppure)
+  if (k.tutti) { for (const st of oppureDi(k)) if (!m.entrata.some((x) => x.stadio === st) && !m.nastriIn.length) l.push(st) } else if (k.oppure && !m.entrata.length && !m.nastriIn.length) l.push(oppureDi(k)[0])
   return l
 }
 // statistiche: ogni pezzo fatto lascia l'ora (ultimi minuti); ogni pezzo venduto si conta per modello e stelle

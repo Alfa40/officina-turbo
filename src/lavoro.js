@@ -9,7 +9,7 @@ import { creaMano, creaMovimenti, limita, piano } from './aiuti.js'
 import { creaGestiVista } from './gesti-vista.js'
 
 const $ = (q) => document.querySelector(q)
-export const N_PASSI = { pressa: 2, saldatrice: 1, verniciatura: 1, imballo: 2, forno: 2, tornio: 1, gommatrice: 2 } // passi di ogni macchinario (per la barra)
+export const N_PASSI = { pressa: 2, saldatrice: 1, verniciatura: 1, imballo: 2, forno: 2, tornio: 1, gommatrice: 2, rifilatrice: 1, fonderia: 2, rettifica: 1, pastiglie: 2, cottura: 2, montaggio: 3 } // passi di ogni macchinario (per la barra)
 // Il lavoro a mano nei macchinari come pezzo della scena unica (mano.js).
 // ctx: { S (scena con gruppo proprio), amb ({ Z }), opz: { stazioni:[{nome,id}], min }, base, ultimo, votiPrima, segnale, nascondiAiuto, avanti(voti), consegna(n) }
 export async function creaLavoro(ctx) {
@@ -294,6 +294,82 @@ function passiDi(nome) {
     const h = c.y + R
     return [() => segui({ punti: cerchio(c.clone().setY(h), 0.15), chiusa: true, giri: 2, h, vista: vicino(c, 1.0), scia: (p, q) => truciolo(p, q) })]
   }
+  // ---------- reparto freni ----------
+  if (nome === 'fonderia') { // la ghisa nel forno, poi si cola nello stampo del disco
+    const bocca = P(-0.35, 0.05, 1.56)
+    const ghisa = pezzo('ghisa-pila', P(-0.8, -0.58, 0).setY(bocca.y))
+    const stampo = P(0.7, -0.05, 0.46)
+    const r = 0.2 * SCALA
+    let metallo = null
+    return [
+      () => trascina({ oggetto: ghisa, a: bocca.clone(), vista: vicino(P(-0.55, -0.3, 1.0), 2.6) }),
+      () => { S.scena.remove(ghisa); return tieni({ dove: stampo, vista: { ...vicino(stampo, 1.5), su: 62 }, effetto(v) {
+        if (!metallo) { metallo = new T.Mesh(new T.CylinderGeometry(r, r, 0.05, 32), new T.MeshStandardMaterial({ color: 0xb9552a, metalness: 0.6, roughness: 0.45 })); metallo.position.copy(stampo); S.scena.add(metallo) }
+        metallo.scale.y = Math.max(0.01, v)
+        metallo.position.y = stampo.y + 0.025 * v
+        metallo.material.color.lerp(new T.Color(0x8d9298), 0.02) // si raffredda
+      } }) }
+    ]
+  }
+  if (nome === 'rettifica') { // la mola gira sul disco: si segue il cerchio, a più giri
+    const c = P(-0.3, -0.1, 0.85)
+    pezzo('disco-grezzo', c)
+    const h = c.y + 0.06
+    return [() => segui({ punti: cerchio(c.clone().setY(h), 0.14), chiusa: true, giri: 2, h, vista: vicino(c, 1.0), scia: (p, q) => { truciolo(p, q); if (Math.random() < 0.4) scintille(p) } })]
+  }
+  if (nome === 'pastiglie') { // il ferodo sullo stampo, poi la pressa lo schiaccia e escono le pastiglie
+    const stampo = P(0, -0.05, 0.64)
+    const blocco = pezzo('ferodo-pila', P(-1.0, -0.45, 0).setY(stampo.y))
+    const pressore = new T.Mesh(new T.BoxGeometry(0.6 * SCALA, 0.06, 0.26 * SCALA), new T.MeshStandardMaterial({ color: 0xc9cdd1, metalness: 0.8, roughness: 0.3 }))
+    const alto = stampo.y + 0.3
+    let fatte = false
+    return [
+      () => trascina({ oggetto: blocco, a: stampo.clone(), vista: vicino(P(-0.5, -0.2, 0.7), 2.4) }),
+      () => { pressore.position.set(stampo.x, alto, stampo.z); S.scena.add(pressore); guide.push(pressore); return tieni({ dove: stampo.clone().setY(alto), vista: vicino(P(0, -0.05, 0.9), 1.7), effetto(v) {
+        pressore.position.y = alto - (alto - stampo.y - 0.07) * Math.min(1, v)
+        if (!fatte) blocco.scale.y = Math.max(0.25, 1 - Math.max(0, v - 0.25) * 1.2)
+        if (v > 0.55 && !fatte) {
+          fatte = true
+          S.scena.remove(blocco)
+          for (let i = 0; i < 3; i++) pezzo('pastiglia-cruda', stampo.clone().add(new T.Vector3((i - 1) * 0.2, 0.0, 0)))
+          suona.metallo?.()
+          scintille(stampo.clone().add(new T.Vector3(0, 0.1, 0)))
+        }
+      } }) }
+    ]
+  }
+  if (nome === 'cottura') { // la pastiglia nel forno, poi si cuoce tenendo premuto
+    const vassoio = P(0.95, -0.1, 0.52)
+    const sportello = P(-0.05, -0.52, 0.75)
+    const cruda = pezzo('pastiglia-cruda', vassoio)
+    let cotta = null
+    return [
+      () => trascina({ oggetto: cruda, a: sportello.clone(), vista: vicino(P(0.4, -0.4, 0.8), 2.2) }),
+      () => { S.scena.remove(cruda); return tieni({ dove: sportello, vista: vicino(sportello, 1.3), effetto(v) { if (v > 0.6 && !cotta) { cotta = pezzo('pastiglia-cotta', vassoio); suona.metallo?.() } } }) }
+    ]
+  }
+  if (nome === 'montaggio') { // disco sul piatto, pinza sul disco, poi i bulloni
+    const piatto = P(-0.4, -0.15, 0.85)
+    const disco = pezzo('disco-rettificato', P(0.35, -0.5, 0).setY(piatto.y))
+    const pinza = pezzo('pinza-freno', P(0.75, -0.5, 0).setY(piatto.y))
+    return [
+      () => trascina({ oggetto: disco, a: piatto.clone(), vista: vicino(P(0.0, -0.35, 0.9), 2.8) }),
+      () => trascina({ oggetto: pinza, a: piatto.clone().add(new T.Vector3(0.15, 0, 0)), vista: vicino(P(0.15, -0.35, 0.9), 2.6) }),
+      () => {
+        S.scena.remove(disco)
+        S.scena.remove(pinza)
+        pezzo('freno-finito', piatto)
+        const alto = piatto.y + 0.05
+        return tocca({ punti: [0, 2.1, 4.2].map((a) => new T.Vector3(piatto.x + Math.cos(a) * 0.09, alto, piatto.z + Math.sin(a) * 0.09)), vista: vicino(piatto, 0.9) })
+      }
+    ]
+  }
+  if (nome === 'rifilatrice') { // la lama gira intorno alla gomma stampata e toglie le bave: si segue il bordo, a più giri
+    const c = P(-0.2, 0, 0.7)
+    pezzo('gomma-grezza-pila', c)
+    const h = c.y + 0.12
+    return [() => segui({ punti: cerchio(c.clone().setY(h), 0.33), chiusa: true, giri: 2, h, vista: vicino(c, 1.1), scia: (p, q) => truciolo(p, q) })]
+  }
   // fabbrica gomme: mescola nella tramoggia, poi lo stampo
   const tramoggia = P(-0.5, 0.15, 1.6)
   const mescola = pezzo('mescola-pila', P(-1.3, -0.5, 0.6).setY(tramoggia.y))
@@ -301,7 +377,7 @@ function passiDi(nome) {
   let gomma = null
   return [
     () => trascina({ oggetto: mescola, a: tramoggia.clone(), vista: vicino(P(-0.8, -0.1, 1.2), 2.0) }),
-    () => { S.scena.remove(mescola); return tieni({ dove: stampo, vista: vicino(stampo, 1.4), effetto(v) { if (v > 0.6 && !gomma) { gomma = pezzo('gomma-pila', stampo.clone().add(new T.Vector3(0.9, 0, 0))); suona.gomma?.() } } }) }
+    () => { S.scena.remove(mescola); return tieni({ dove: stampo, vista: vicino(stampo, 1.4), effetto(v) { if (v > 0.6 && !gomma) { gomma = pezzo('gomma-grezza-pila', stampo.clone().add(new T.Vector3(0.9, 0, 0))); suona.gomma?.() } } }) }
   ]
 }
 // segni del lavoro fatto: cordone della saldatura, nastro adesivo, trucioli del tornio
@@ -386,7 +462,7 @@ function fine(voto) {
   else setTimeout(() => ctx.avanti(voti.filter((v) => v != null)), 500) // la catena continua in un altro ambiente
 }
 // il pezzo finito vola dal macchinario che ha finito a quello dopo, con la camera che guarda tutto il percorso
-const PEZZO_VOLO = { imballo: 'scatola-pila', gommatrice: 'gomma-pila' }
+const PEZZO_VOLO = { imballo: 'scatola-pila', gommatrice: 'gomma-grezza-pila', rifilatrice: 'gomma-pila', fonderia: 'disco-grezzo', rettifica: 'disco-rettificato', pastiglie: 'pastiglia-cruda', cottura: 'pastiglia-cotta', montaggio: 'freno-finito' }
 async function passaAlDopo() {
   const nome = PEZZO_VOLO[NOME_ORA] || 'cerchio-pila'
   const da = P(0, 0, 0.95)

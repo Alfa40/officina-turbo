@@ -10,10 +10,10 @@ export function creaCatena(C) {
   // ha bisogno del tavolino d'entrata? (la pressa, il forno e la fabbrica gomme partono dai materiali)
   const conEntrata = (nome) => (M[nome].entra || []).length > 0
   // pezzo che esce, a partire da quello che entra (o dal materiale)
-  function lavora(nome, dentro) {
+  function lavora(nome, dentro, altri = []) {
     const k = M[nome]
     // la ruota fatta da un cerchio non saldato (grezzo della pressa o cerchio comprato) vale un po' meno: segno "grezzo"
-    if (dentro) return { stadio: k.esce, tipo: dentro.tipo, inCasa: dentro.inCasa, stelle: dentro.stelle, modello: dentro.modello, grezzo: dentro.grezzo || (nome === 'smontagomme' && dentro.stadio === 'grezzo') || undefined }
+    if (dentro) return { stadio: k.esce, tipo: dentro.tipo, inCasa: dentro.inCasa, stelle: Math.min(dentro.stelle, ...altri.map((x) => x.stelle)), modello: dentro.modello, grezzo: dentro.grezzo || (nome === 'smontagomme' && dentro.stadio === 'grezzo') || undefined }
     // dal materiale: la smontagomme usa un cerchio comprato, gli altri fanno tutto in casa
     return { stadio: k.esce, tipo: ['colato', 'lega'].includes(k.esce) ? 'lega' : 'acciaio', inCasa: k.esce !== 'montata', stelle: 5, grezzo: nome === 'smontagomme' || undefined }
   }
