@@ -33,6 +33,9 @@ export function azzeraORipristina(azzeraVersione) {
       const v = localStorage.getItem(RISERVA)
       if (v) localStorage.setItem(CHIAVE, v)
     } else return
-    history.replaceState(null, '', location.pathname)
+    // via solo azzera/ripristina: gli altri (es. ?livello=25 per provare) restano per il resto del gioco
+    q.delete('azzera')
+    q.delete('ripristina')
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''))
   } catch { /* memoria non disponibile */ }
 }

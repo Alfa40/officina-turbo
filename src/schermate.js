@@ -25,6 +25,38 @@ export function creaSchermate(X) {
   const lucchetto = (l) => `<span class="prezzo chiuso">${TX.livello} ${l}</span>`
   const lavorano = () => G.macchine.filter((m) => !m.edificio)
 
+  // ---------- reparti: catene di macchinari collegate dai pezzi (cosa esce da uno ed entra nell'altro), come nell'officina ----------
+  const reparti = (() => {
+    const M = C.macchine
+    const nomi = Object.keys(M)
+    const padre = Object.fromEntries(nomi.map((n) => [n, n]))
+    const radice = (n) => (padre[n] === n ? n : (padre[n] = radice(padre[n])))
+    const unisci = (a, b) => { if (M[a] && M[b]) padre[radice(a)] = radice(b) }
+    const ingressi = (m) => [...(m.entra || []), ...[].concat(m.usa || []), ...[].concat(m.oppure || [])]
+    for (const a of nomi) {
+      for (const b of nomi) if (a !== b && ingressi(M[b]).includes(M[a].esce)) unisci(a, b)
+      for (const x of ingressi(M[a])) unisci(a, C.materiali[x]?.daMacchina)
+    }
+    const gruppi = {}
+    for (const n of nomi) (gruppi[radice(n)] ??= []).push(n)
+    return Object.values(gruppi).map((lista) => {
+      lista.sort((a, b) => M[a].livello - M[b].livello || M[a].prezzo - M[b].prezzo) // in ordine di sblocco
+      const finale = lista.find((a) => !lista.some((b) => (M[b].entra || []).includes(M[a].esce))) || lista.at(-1)
+      return { finale, lista, livello: M[lista[0]].livello }
+    }).sort((a, b) => a.livello - b.livello)
+  })()
+  // reparti aperti nella lista dell'ufficio: la scelta del giocatore vince; se non ha scelto, si aprono quelli con un
+  // macchinario nuovo da comprare (sbloccato e non ancora nel capannone: il primo), altrimenti l'ultimo reparto sbloccato
+  const repartoScelto = new Map()
+  const nuovo = (k) => X.sbloccato(C.macchine[k].livello) && !lavorano().some((m) => m.nome === k)
+  const repartoAperto = (r) => {
+    if (repartoScelto.has(r.finale)) return repartoScelto.get(r.finale)
+    const conNovita = reparti.find((x) => x.lista.some(nuovo)) // solo il primo, così la lista resta corta
+    if (conNovita) return r === conNovita
+    return r === reparti.findLast((x) => X.sbloccato(x.livello))
+  }
+  const FRECCIA_GIU = S('<path d="M6 9l6 6 6-6"/>')
+
   // ---------- numeri di un macchinario ----------
   const durata = (m, liv = m.livello) => C.macchine[m.nome].tempo / (1 + 0.15 * (liv - 1))
   const reali = (m) => { // pezzi al minuto visti davvero (ultimi 3 minuti)
@@ -227,8 +259,20 @@ export function creaSchermate(X) {
     const compra = () => {
       const guida = G.guida < 3 // inizio guidato: si può comprare solo lo smontagomme
       const nastro = !guida && lavorano().length && X.sbloccato(C.nastro.livello) ? riga(imm('img/macchina-rulli.webp'), TX.nastro, `${X.corto(C.nastro.pezzo)} ${TX.aPezzo}`, X.tasto('disegna', TX.disegna)) : ''
-      return nastro + Object.entries(C.macchine).filter(([k]) => !guida || k === 'smontagomme').map(([k, m]) => riga(imm(`img/macchina-${k}.webp`), TX.macchine[k], TX.misure[m.misura],
-        !X.sbloccato(m.livello) ? lucchetto(m.livello) : G.soldi >= m.prezzo && !guida ? X.tasto('compra', '', k, m.prezzo) : `<span class="prezzo">${X.moneta}${X.corto(m.prezzo)}</span>`).replace('<div class="scheda-riga">', `<div class="scheda-riga tocca" data-az="tecnica" data-v="${k}">`)).join('')
+      const rigaMacchina = (k) => {
+        const m = C.macchine[k]
+        return riga(imm(`img/macchina-${k}.webp`), TX.macchine[k], TX.misure[m.misura],
+          !X.sbloccato(m.livello) ? lucchetto(m.livello) : G.soldi >= m.prezzo && !guida ? X.tasto('compra', '', k, m.prezzo) : `<span class="prezzo">${X.moneta}${X.corto(m.prezzo)}</span>`).replace('<div class="scheda-riga">', `<div class="scheda-riga tocca" data-az="tecnica" data-v="${k}">`)
+      }
+      if (guida) return rigaMacchina('smontagomme')
+      // un riquadro per reparto che si apre e si chiude toccandolo (così la lista non diventa infinita)
+      return nastro + reparti.map((r) => {
+        const su = repartoAperto(r)
+        const sbloccati = r.lista.filter((k) => X.sbloccato(C.macchine[k].livello)).length
+        return `<div class="reparto${su ? ' su' : ''}"><button class="reparto-testa" data-az="reparto" data-v="${r.finale}">${imm(`img/macchina-${r.finale}.webp`)}
+          <b>${TX.reparti?.[r.finale] || TX.macchine[r.finale]}</b>${sbloccati ? `<span>${sbloccati}/${r.lista.length}</span>` : lucchetto(r.livello)}${FRECCIA_GIU}</button>
+          ${su ? `<div class="reparto-lista">${r.lista.map(rigaMacchina).join('')}</div>` : ''}</div>`
+      }).join('')
     }
     const aspetto = () => `<div class="numeri">${tile(ICO.stella, `${u.livello} / ${R.length}`, TX.ui.livelloN)}${tile(ICO.pezzi, `${u.w}×${u.d}`, TX.scorta)}</div>` +
       (u.livello >= R.length ? `<div class="stato"><i></i>${TX.ui.massimo}</div>` : riga(imm('img/edificio-ufficio.webp'), `${TX.ufficio} ${u.livello + 1}`, TX.aspetto, X.tasto('abbellisci', TX.abbellisci, '', R[u.livello].prezzo)))
@@ -238,6 +282,7 @@ export function creaSchermate(X) {
       az: {
         disegna() { FIN.chiudi(); X.modoNastro(true) },
         tecnica(k) { tecnica(k) },
+        reparto(k) { const r = reparti.find((x) => x.finale === k); if (r) { repartoScelto.set(k, !repartoAperto(r)); ufficio('compra') } },
         compra(k) { if (!X.paga(C.macchine[k].prezzo)) return; FIN.chiudi(); X.modoNastro(false); X.nuovaMacchina(k) },
         abbellisci() {
           if (u.livello >= R.length || !X.paga(R[u.livello].prezzo)) return

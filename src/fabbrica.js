@@ -358,7 +358,12 @@ const misuraEdificio = (nome, livello) => {
   return nome === 'magazzino' ? E.misure[E.livelli[Math.min(livello, E.livelli.length) - 1].misura] : E.misure[0]
 }
 // arredi spostabili (banco, carrello, fusti...): pezzi a parte, con impronta e posto di partenza scritti da Blender in misure-zona.json
-const arredoDi = (nome) => Z.misure.arredi?.[nome]
+// Il posto di partenza si può cambiare dall'officina (dati.json → capannone.posti: { nome: [x, y] }).
+const arredoDi = (nome) => {
+  const a = Z.misure.arredi?.[nome]
+  const p = C.posti?.[nome]
+  return a && p ? { ...a, x: p[0], y: p[1] } : a
+}
 function nuovaMacchina(nome, salvata) {
   const ed = C.edifici[nome]
   const ar = arredoDi(nome)
@@ -2558,6 +2563,7 @@ try {
   if (salto > 0) {
     G.punti = Math.max(G.punti, C.livelli[Math.min(salto, C.livelli.length) - 1])
     G.soldi = Math.max(G.soldi, 50000)
+    if (salto > 1 && G.guida < 3) { G.guida = 3; G.tut = 99; G.tutFatto = true } // per provare un livello alto: niente inizio guidato
     for (const [k, m] of Object.entries(C.materiali)) if (salto >= m.livello) G.mat[k] = Math.max(G.mat[k] || 0, 20)
     conti()
     rifaiMagazzino()

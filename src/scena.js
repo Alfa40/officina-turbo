@@ -4,6 +4,7 @@ import * as T from 'three'
 import { GLTFLoader } from './lib/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from './lib/libs/meshopt_decoder.mjs'
 import { N } from './dati.js'
+import { applicaColori } from './colori3d.js'
 
 const CARTELLA = new URL('../modelli/', import.meta.url).href
 const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder) // le forme dei modelli sono compresse (meshopt)
@@ -182,6 +183,8 @@ export function creaScena(tela, op = {}) {
       conta(immagini.loadAsync(`${CARTELLA}luce-intorno-${s}.webp`)),
       conta(prendi(`riflessi-${s}.bin`, 'arrayBuffer')), conta(prendi(`misure-${s}.json`, 'json'))
     ])
+    applicaColori(fermi.scene)
+    applicaColori(mobili.scene)
     const env = riflessi(buf)
     const mappe = { banco, stanza, intorno }
     const nitido = Math.min(8, r.capabilities.getMaxAnisotropy())
@@ -222,6 +225,9 @@ export function creaScena(tela, op = {}) {
       conta(gltf.loadAsync(`${CARTELLA}zona-fermi.glb`)), conta(gltf.loadAsync(`${CARTELLA}zona-cose.glb`)), conta(gltf.loadAsync(`${CARTELLA}zona-arredi.glb`)),
       conta(prendi('riflessi-zona.bin', 'arrayBuffer')), conta(prendi('misure-zona.json', 'json')),
       ...nomi.map((k) => conta(immagini.loadAsync(`${CARTELLA}luce-${k}.webp`)))])
+    applicaColori(fermi.scene)
+    applicaColori(cose.scene)
+    applicaColori(arredi.scene)
     const env = riflessi(buf)
     const nitido = Math.min(8, r.capabilities.getMaxAnisotropy())
     nomi.forEach((k, i) => {

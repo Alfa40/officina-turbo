@@ -234,3 +234,15 @@ button.riga:active { transform: scale(.97) }
 body.tut #avviso { top: calc(140px + env(safe-area-inset-top)) }
 .tut-qui { outline: 5px solid var(--forte); outline-offset: 3px; animation: tutPulsa 1s ease-in-out infinite }
 @keyframes tutPulsa { 50% { transform: scale(1.05) } }
+
+/* ufficio: macchinari divisi per reparto, ogni reparto si apre e si chiude */
+.reparto { display: flex; flex-direction: column; gap: 10px }
+.reparto-testa { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 6px 12px 6px 8px; border-radius: 18px; background: var(--fondo); border: 2px solid var(--riga); text-align: left }
+.reparto-testa img { width: 48px; height: 48px; flex: none }
+.reparto-testa b { flex: 1; min-width: 0; font-size: 18px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.reparto-testa > span:not(.prezzo) { flex: none; font-size: 15px; font-weight: 800; color: var(--piano) }
+.reparto-testa svg { width: 26px; height: 26px; flex: none; color: var(--piano); transition: transform .2s }
+.reparto.su .reparto-testa { border-color: var(--forte) }
+.reparto.su .reparto-testa svg { transform: rotate(180deg) }
+.reparto-lista { display: flex; flex-direction: column; gap: 10px; padding-left: 10px; border-left: 3px solid var(--riga); margin-left: 12px; animation: repartoApre .22s ease }
+@keyframes repartoApre { from { opacity: 0; transform: translateY(-6px) } }
