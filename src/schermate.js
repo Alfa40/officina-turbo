@@ -68,7 +68,7 @@ export function creaSchermate(X) {
   const chance4 = (liv) => Math.min(0.85, 0.35 + 0.08 * liv)
   function statoDi(m) {
     if (m.su) return ['attesa', TX.ui.spostato]
-    if (!m.operaio) return ['attesa', TX.ui.aMano]
+    if (!m.operaio) return ['attesa', TX.ui.nessunOperaio] // il lavoro a mano c'è solo negli ordini speciali
     if (m.motivo) return ['ferma', TX[m.motivo]]
     return m.operaio.stato === 'lavora' ? ['', TX.ui.lavora] : ['', TX.ui.attende]
   }
@@ -111,7 +111,6 @@ export function creaSchermate(X) {
     }
     const opzioni = () => {
       const r = []
-      r.push(riga('', TX.ui.aMano, X.puoiAMano(m) ? '' : TX.senza, X.puoiAMano(m) ? X.tasto('entra', TX.entra) : ''))
       if (X.sbloccato(C.nastro.livello)) r.push(riga(imm('img/macchina-rulli.webp'), TX.nastro, `${X.corto(C.nastro.pezzo)} ${TX.aPezzo}`, X.tasto('disegna', TX.disegna)))
       r.push(riga('', TX.ui.sposta, '', X.tasto('sposta', TX.ui.sposta)))
       if (m.nome === 'smontagomme') {
@@ -131,7 +130,6 @@ export function creaSchermate(X) {
           X.salva(); X.segna?.('migliora'); macchina(m, 'migliora')
         },
         assumi() { if (!X.paga(C.operaio.prezzo)) return; X.assumi(m); X.salva(); macchina(m, 'migliora') },
-        entra() { X.entraAMano(m) },
         disegna() { FIN.chiudi(); X.modoNastro(true) },
         sposta() { FIN.chiudi(); X.solleva(m); X.aggiornaSegni() },
         modello(v) { m.modello = v; X.salva(); X.segna?.(`modello:${v}`); macchina(m, 'opzioni') }

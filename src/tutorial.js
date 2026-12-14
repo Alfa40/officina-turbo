@@ -14,7 +14,6 @@ export function creaTutorial({ G, C, TX, lavorano, avviso, suona, salva, conti, 
     { id: 'operaio', fatto: () => !!lavorano()[0]?.operaio, mira: { mondo: 'macchina', dom: ['[data-az=assumi]'] }, tocco: ['macchina'], az: ['assumi'], scheda: 'migliora', entra: servono(C.operaio.prezzo) },
     { id: 'ordina', fatto: () => flag().ordine, mira: { mondo: 'magazzino', dom: ['[data-az=ordina]'] }, tocco: ['magazzino'], az: ['ordina'], entra: servono(C.materiali.cerchio.prezzo * C.ordina * 2) },
     { id: 'migliora', fatto: () => flag().migliora, mira: { mondo: 'macchina', dom: ['[data-az=migliora]', '[data-scheda=migliora]'] }, tocco: ['macchina'], az: ['migliora'], scheda: 'migliora', entra: servono(C.operaio.migliora * 2) },
-    { id: 'mano', fatto: () => (G.tot.mano || 0) >= 1, mira: { mondo: 'macchina', dom: ['[data-az=entra]', '[data-scheda=opzioni]'] }, tocco: ['macchina'], az: ['entra'], scheda: 'opzioni' },
     { id: 'consegne', fatto: () => flag().consegne, mira: { mondo: 'spiazzo' }, tocco: ['consegne'], az: [] },
     { id: 'bacheca', fatto: () => flag().bacheca, mira: { mondo: 'bacheca' }, tocco: ['bacheca'], az: [] }
   ]
