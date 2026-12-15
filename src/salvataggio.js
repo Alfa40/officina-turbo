@@ -18,10 +18,12 @@ const RISERVA = `${CHIAVE}-prima`
 export function azzeraORipristina(azzeraVersione) {
   const q = new URLSearchParams(location.search)
   const VISTA = `${CHIAVE}-azzerata`
+  let vecchio = false // true se c'era un salvataggio e per la versione nuova si riparte da zero
   try {
     if (azzeraVersione && localStorage.getItem(VISTA) !== String(azzeraVersione)) {
       localStorage.setItem(VISTA, String(azzeraVersione))
       q.set('azzera', '')
+      vecchio = !!localStorage.getItem(CHIAVE)
     }
     if (q.has('azzera')) {
       const v = localStorage.getItem(CHIAVE)
@@ -32,10 +34,11 @@ export function azzeraORipristina(azzeraVersione) {
     } else if (q.has('ripristina')) {
       const v = localStorage.getItem(RISERVA)
       if (v) localStorage.setItem(CHIAVE, v)
-    } else return
+    } else return false
     // via solo azzera/ripristina: gli altri (es. ?livello=25 per provare) restano per il resto del gioco
     q.delete('azzera')
     q.delete('ripristina')
     history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''))
   } catch { /* memoria non disponibile */ }
+  return vecchio
 }

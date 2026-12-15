@@ -219,10 +219,11 @@ export function creaScena(tela, op = {}) {
   const prendi = (f, tipo) => fetch(CARTELLA + f).then((x) => { if (!x.ok) throw new Error(f); return x[tipo]() })
   async function caricaZona(avanza = () => {}, aggiungi = true) {
     let fatti = 0
-    const conta = (p) => p.then((v) => { avanza(++fatti / 9); return v })
+    const conta = (p) => p.then((v) => { avanza(++fatti / 10); return v })
     const nomi = ['arredi', 'capannone', 'terreno', 'espansioni']
-    const [fermi, cose, arredi, buf, misure, ...luci] = await Promise.all([
+    const [fermi, cose, arredi, aspetti, buf, misure, ...luci] = await Promise.all([
       conta(gltf.loadAsync(`${CARTELLA}zona-fermi.glb`)), conta(gltf.loadAsync(`${CARTELLA}zona-cose.glb`)), conta(gltf.loadAsync(`${CARTELLA}zona-arredi.glb`)),
+      conta(gltf.loadAsync(`${CARTELLA}aspetti.glb`)),
       conta(prendi('riflessi-zona.bin', 'arrayBuffer')), conta(prendi('misure-zona.json', 'json')),
       ...nomi.map((k) => conta(immagini.loadAsync(`${CARTELLA}luce-${k}.webp`)))])
     applicaColori(fermi.scene)
@@ -260,9 +261,24 @@ export function creaScena(tela, op = {}) {
       ogniMaglia(o, (x) => { x.castShadow = x.receiveShadow = true })
       pezzi[o.name] = new T.Group().add(o)
     }
+    // macchinari fedeli alla realtà (macchine_vere.py): prendono il posto di quelli semplici con lo stesso nome
+    try {
+      const vere = await gltf.loadAsync(`${CARTELLA}macchine-vere.glb`)
+      applicaColori(vere.scene)
+      for (const o of [...vere.scene.children]) {
+        ogniMaglia(o, (x) => { x.castShadow = x.receiveShadow = true })
+        pezzi[o.name] = new T.Group().add(o)
+      }
+    } catch { /* senza il file restano i modelli di zona-cose.glb */ }
+    // aspetti dei macchinari (livelli 5, 10, 15): un nodo "<macchinario>-<2|3|4>" per stadio, in un contenitore a parte
+    const asp = {}
+    for (const o of [...aspetti.scene.children]) {
+      ogniMaglia(o, (x) => { x.castShadow = x.receiveShadow = false })
+      asp[o.name] = o
+    }
     if (aggiungi) { scena.environment = env; scena.add(fermi.scene) }
     const exp = Object.fromEntries(misure.espansioni.map((n) => [n, fermi.scene.getObjectByName(n)]))
-    return { fermi: fermi.scene, pezzi, misure, exp, env }
+    return { fermi: fermi.scene, pezzi, misure, exp, env, aspetti: asp }
   }
 
   // dove: il gruppo in cui mettere le cose ferme (di solito la scena stessa)

@@ -102,7 +102,10 @@ export function creaSchermate(X) {
     }
     const migliora = () => {
       const pm = C.operaio.migliora * m.livello
-      const card = riga('', `${TX.ui.macchina} ${TX.ui.livelloN} ${m.livello}`, `${TX.ui.tempoPezzo}: ${fmt(durata(m))} → ${fmt(durata(m, m.livello + 1))} ${TX.ui.secondi}`, X.tasto('migliora', TX.migliora, 'macchina', pm))
+      const alMassimo = m.livello >= C.livelloMassimoMacchina
+      const card = alMassimo
+        ? `<div class="stato"><i></i>${TX.ui.macchina} ${TX.ui.livelloN} ${m.livello} · ${TX.ui.massimo}</div>`
+        : riga('', `${TX.ui.macchina} ${TX.ui.livelloN} ${m.livello}`, `${TX.ui.tempoPezzo}: ${fmt(durata(m))} → ${fmt(durata(m, m.livello + 1))} ${TX.ui.secondi}`, X.tasto('migliora', TX.migliora, 'macchina', pm))
       const o = m.operaio
       const op = o
         ? riga('', `${TX.ui.operaio} ${TX.ui.livelloN} ${o.livello}`, `${TX.ui.qualita}: ${Math.round(chance4(o.livello) * 100)}% → ${Math.round(chance4(o.livello + 1) * 100)}%`, X.tasto('migliora', TX.migliora, 'operaio', C.operaio.migliora * o.livello))
@@ -441,8 +444,9 @@ export function creaSchermate(X) {
   function terreno(id) {
     const t = C.terreno[id]
     const html = () => {
-      const compra = X.sbloccato(t.livello) && G.soldi >= t.prezzo && !G.terreni[id]
-      return `<div class="scheda-riga"><div class="nome"><b class="iconato">${X.moneta} ${X.corto(t.prezzo)}</b><span class="iconato">${ICO.stella} ${t.livello}</span></div>${compra ? `<button class="tasto forte" data-az="compra">${TX.compra}</button>` : ''}</div>`
+      const manca = t.richiede && !G.archivio[t.richiede] // il luogo nuovo si apre quando il reparto di prima e' finito
+      const compra = !manca && X.sbloccato(t.livello) && G.soldi >= t.prezzo && !G.terreni[id]
+      return `<div class="scheda-riga"><div class="nome"><b class="iconato">${X.moneta} ${X.corto(t.prezzo)}</b><span class="iconato">${ICO.stella} ${t.livello}</span></div>${manca ? `<div class="stato"><i></i>${TX.terreni.prima}</div>` : ''}${compra ?`<button class="tasto forte" data-az="compra">${TX.compra}</button>` : ''}</div>`
     }
     FIN.apri({
       chiave: 'terreno-' + id, titolo: TX.terreni[id],
@@ -450,5 +454,23 @@ export function creaSchermate(X) {
       az: { compra() { if (X.compraTerreno(id)) FIN.chiudi() } }
     })
   }
-  return { impostazioni, macchina, magazzino, ufficio, tecnica, fabbrica, consegne, ordineFinito, bacheca, cambio, gemme, terreno }
+  // passaggio tra due capannoni: carrello, poi tunnel a nastri; chi passa va piu' in fretta
+  function trasporto(id) {
+    const k = C.trasporto
+    const html = () => {
+      const lv = G.trasporti[id] || 0
+      const prossimo = k.ordine[lv]
+      const ora = lv ? `<div class="stato"><i></i>${TX.trasporto[k.ordine[lv - 1]]} x${k[k.ordine[lv - 1]].velocita}</div>` : `<div class="stato"><i></i>${TX.trasporto.nessuno}</div>`
+      if (!prossimo) return `${ora}<div class="stato"><i></i>${TX.ui.massimo}</div>`
+      const p = k[prossimo]
+      const compra = G.soldi >= p.prezzo
+      return `${ora}<div class="scheda-riga"><div class="nome"><b class="iconato">${X.moneta} ${X.corto(p.prezzo)}</b><span>${TX.trasporto[prossimo]} x${p.velocita}</span></div>${compra ? `<button class="tasto forte" data-az="compra">${TX.compra}</button>` : ''}</div>`
+    }
+    FIN.apri({
+      chiave: 'trasporto-' + id, titolo: TX.trasporto.titolo,
+      schede: [{ id: 't', nome: TX.trasporto.titolo, html, vivo: true }],
+      az: { compra() { X.compraTrasporto(id) } }
+    })
+  }
+  return { impostazioni, macchina, magazzino, ufficio, tecnica, fabbrica, consegne, ordineFinito, bacheca, cambio, gemme, terreno, trasporto }
 }

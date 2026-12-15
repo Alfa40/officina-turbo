@@ -9,6 +9,7 @@ import { sveglia, cambiaSuoni, suoniAccesi } from './suoni.js'
 import { mostraAiutoMano, mostraMini } from './aiuto-mano.js'
 import { creaBanco } from './ruota.js'
 import { creaLavoro, N_PASSI } from './lavoro.js'
+import { senzaTutorial } from './prova.js'
 
 bloccaTocchiBrowser()
 const $ = (q) => document.querySelector(q)
@@ -51,7 +52,7 @@ const miniFatti = () => { try { return JSON.parse(localStorage.getItem(MINI)) ||
 let mini = null // { nome, ultimo, via }: il mini tutorial che si sta mostrando
 function inizioPasso(nome, k) {
   const frasi = TESTI.capannone.mini?.[nome]
-  if (!frasi?.[k] || !NUOVI.includes(nome) || miniFatti().includes(nome)) return false
+  if (senzaTutorial || !frasi?.[k] || !NUOVI.includes(nome) || miniFatti().includes(nome)) return false
   mini?.via()
   mini = { nome, ultimo: !frasi[k + 1], via: mostraMini(frasi[k]) }
   return true

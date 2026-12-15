@@ -3,17 +3,21 @@ import * as T from 'three'
 import { N } from './dati.js'
 import { suona, motore } from './suoni.js'
 import { RAD, limita, giroCorto, vibra, sposta, molla } from './aiuti.js'
+import { tra, scegli, capita } from './varia.js'
 
 const IN_PIEDI = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 2)
 const AVANTI = new T.Vector3(0, 0, 1)
 const vicino = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 const girata = (a) => new T.Quaternion().setFromAxisAngle(AVANTI, a).multiply(IN_PIEDI)
-const Z_FERMA = 0.0365 // dove la ghiera tocca il cerchio
+// la ruota sta al contrario: il lato interno (il retro) guarda chi gioca, cosi si vedono i pesi dentro il cerchio
+const CONTRARIO = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -Math.PI / 2)
+export const girataRuota = (a) => new T.Quaternion().setFromAxisAngle(AVANTI, a).multiply(CONTRARIO)
+export const Z_FERMA = -0.0225 // dove la ghiera tocca il cerchio (dal lato interno)
 const Z_PUNTA = 0.13
 
 export function giraRuota(G, a) {
   G.giro = a
-  G.ruota.quaternion.copy(girata(a))
+  G.ruota.quaternion.copy(girataRuota(a))
   G.p.albero.rotation.z = a
   if (G.ghieraStretta) G.p.ghiera.quaternion.copy(girata(a + G.ghieraStretta))
 }
@@ -82,38 +86,60 @@ export function passoGhiera(G) {
   }
 }
 
-// ---------- 7. i pesi: si lancia la ruota, la macchina dice quanti grammi e dove ----------
+// ---------- 7. i pesi: si lancia la ruota, la macchina dice quanti grammi e dove (uno o due pesi, diversi ogni volta) ----------
+// Ogni ruota ha il suo squilibrio: un punto o due punti diversi. Dopo i pesi si misura di nuovo: se resta un po' di
+// squilibrio si puo' correggere con un altro peso (una volta sola). A volte un peso scivola mentre lo metti.
 export function passoPesi(G) {
   const { S, p, m } = G
   const c = new T.Vector3().fromArray(m.equilibratrice)
   const T_ = N.pesi
-  const grammi = T_.tagli[Math.floor(Math.random() * T_.tagli.length)]
-  const serve = Math.random() * Math.PI * 2 // angolo della ruota dove va il peso
+  const tagli = T_.tagli
+  const vicinoTaglio = (g) => tagli.reduce((a, b) => (Math.abs(b - g) < Math.abs(a - g) ? b : a))
+  // squilibrio della ruota: uno o due pesi in punti diversi (almeno 70 gradi di distanza)
+  const primo = Math.random() * Math.PI * 2
+  const richieste = [{ grammi: scegli(tagli), serve: primo }]
+  if (Math.random() < T_.duePesi) richieste.push({ grammi: scegli(tagli), serve: primo + tra(1.25, Math.PI * 2 - 1.25) })
+  const vettore = (lista) => lista.reduce((v, q) => ({ x: v.x + q.grammi * Math.cos(q.serve), y: v.y + q.grammi * Math.sin(q.serve) }), { x: 0, y: 0 })
+  const voluto = vettore(richieste) // lo squilibrio da togliere (non cambia: le richieste di correzione si aggiungono dopo)
+  const messi = [] // pesi messi: { a, grammi } nel giro della ruota
+  let r = 0 // richiesta attuale
+  let correzioni = 0
   let st = 'lancia' // lancia, misura, gira, peso, verifica, fatto
   let vel = 0
   let ang = 0
   let inMano = null // 'ruota' oppure il peso preso
   let tempo = 0
-  let messo = null
   let resto = 0
   let eraVerde = false
   const meta = new T.Vector3()
   const x = new T.Vector3()
-  const cima = new T.Vector3(c.x, c.y + 0.2085, c.z + 0.088)
+  const cima = new T.Vector3(c.x, c.y + 0.175, c.z + 0.035)
   const angolo = (d) => { S.sulPiano(d.x, d.y, 'z', c.z + 0.09, x); return { a: Math.atan2(x.y - c.y, x.x - c.x), r: Math.hypot(x.x - c.x, x.y - c.y) } }
-  const scarto = () => giroCorto(serve + G.giro - Math.PI / 2) / RAD // gradi: quanto manca perché il punto sia in alto
+  const scarto = () => giroCorto(richieste[r].serve + G.giro - Math.PI / 2) / RAD // gradi: quanto manca perché il punto sia in alto
   const mostra = (o) => G.schermo.mostra(o)
+  // sullo schermo: i grammi che mancano ancora (es. 25+35 con due pesi)
+  const testo = () => richieste.slice(r).map((q) => q.grammi).join('+')
+  // il peso si attacca DENTRO il cerchio, sul retro (canale interno), non sul lato esterno dove va il coperchio
+  const posPeso = (a) => new T.Vector3(Math.cos(a) * 0.17, -0.02, -Math.sin(a) * 0.17)
+  const girato = (a) => new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.atan2(-Math.cos(a), Math.sin(a)))
   mostra({ testo: '– –' })
   async function metti(peso) {
-    const a = Math.PI / 2 - G.giro
-    messo = { a, g: peso.userData.grammi }
+    let a = Math.PI / 2 - G.giro // angolo visto da chi gioca; nella ruota (al contrario) e specchiato: -a
     G.ruota.attach(peso)
-    const q = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.atan2(-Math.cos(a), Math.sin(a)))
-    await sposta(G, peso, new T.Vector3(Math.cos(a) * 0.2105, 0.0845, -Math.sin(a) * 0.2105), q, 0.18, 0)
+    await sposta(G, peso, posPeso(-a), girato(-a), 0.18, 0)
     suona.schiocco()
     vibra(25)
-    G.pesoMesso = peso
-    resto = Math.hypot(grammi * Math.cos(serve) - messo.g * Math.cos(a), grammi * Math.sin(serve) - messo.g * Math.sin(a))
+    if (capita(T_.scivola.prob)) { // imprevisto: il peso scivola lungo il bordo e resta storto
+      a += (Math.random() < 0.5 ? -1 : 1) * tra(T_.scivola.gradi[0], T_.scivola.gradi[1]) * RAD
+      await sposta(G, peso, posPeso(-a), girato(-a), 0.3, 0)
+      suona.scappa()
+      vibra([20, 30])
+    }
+    G.pesiMessi.push(peso)
+    messi.push({ a, grammi: peso.userData.grammi })
+    if (r + 1 < richieste.length) { r++; st = 'gira'; eraVerde = false; return } // c'e' ancora un peso da mettere
+    const mess = vettore(messi.map((q) => ({ grammi: q.grammi, serve: q.a })))
+    resto = Math.hypot(voluto.x - mess.x, voluto.y - mess.y)
     st = 'verifica'
     tempo = 0
   }
@@ -188,19 +214,28 @@ export function passoPesi(G) {
           motore(0)
           suona.bip()
           if (st === 'misura') st = 'gira'
-          else {
+          else if (correzioni < 1 && resto >= T_.correzione.min && resto <= T_.correzione.max) {
+            // resta un po' di squilibrio: un altro peso per correggerlo (dove e quanto lo dice la macchina)
+            correzioni++
+            const mess = vettore(messi.map((q2) => ({ grammi: q2.grammi, serve: q2.a })))
+            const manca = { x: voluto.x - mess.x, y: voluto.y - mess.y }
+            richieste.push({ grammi: vicinoTaglio(Math.hypot(manca.x, manca.y)), serve: Math.atan2(manca.y, manca.x) })
+            r = richieste.length - 1
+            st = 'gira'
+            eraVerde = false
+          } else {
             st = 'fatto'
             const ok = resto < 6
             mostra({ testo: ok ? '0' : String(Math.round(resto)), ok })
             if (ok) suona.bene()
-            G.mov.vai(0.9, () => {}).then(() => G.finito(ok ? 1 : limita(1 - resto / 40, 0.1, 0.9), `${ok ? 0 : Math.round(resto)} g`))
+            G.mov.vai(0.9, () => {}).then(() => G.finito(ok ? 1 : limita(1 - resto / 40, 0.1, 0.9) - (correzioni ? 0.05 : 0), `${ok ? 0 : Math.round(resto)} g`))
           }
         }
       } else if (inMano !== 'ruota') vel *= Math.exp(-dt * (st === 'gira' ? 5 : 0.8))
       if (inMano !== 'ruota' && vel) giraRuota(G, G.giro + vel * dt)
       if (st === 'gira') {
         const s = scarto()
-        mostra({ testo: String(grammi), scarto: s })
+        mostra({ testo: testo(), scarto: s })
         const verde = Math.abs(s) <= T_.verde
         if (verde && !eraVerde) { suona.bip(); vibra(10) }
         eraVerde = verde
@@ -213,7 +248,7 @@ export function passoPesi(G) {
       if (st !== 'gira') return null
       const s = scarto()
       if (Math.abs(s) > T_.verde) return arco(s > 0 ? 2.3 : 0.85, limita(-s * RAD, -1.5, 1.5), 0.26)
-      const w = G.pesi.find((k) => k.userData.grammi === grammi)
+      const w = G.pesi.find((k) => k.userData.grammi === richieste[r].grammi)
       return [w.getWorldPosition(new T.Vector3()), cima]
     }
   }

@@ -46,8 +46,9 @@ export function creaTerreni({ scena, V, Z, C, G, TX, corto, livello, volumeFisso
   }
   function disegna(l) {
     const t = C.terreno[l.id]
-    const abilita = livello() >= t.livello
-    const f = `${abilita}`
+    const manca = !!t.richiede && !G.archivio[t.richiede]
+    const abilita = livello() >= t.livello && !manca
+    const f = `${abilita}${manca}`
     if (f === l.firma) return
     l.firma = f
     const g = l.tela.getContext('2d')
@@ -62,27 +63,18 @@ export function creaTerreni({ scena, V, Z, C, G, TX, corto, livello, volumeFisso
     g.beginPath(); g.roundRect(60, 190, L - 120, 90, 45); g.fill()
     g.fillStyle = '#fff'
     g.font = '900 60px Inter, system-ui, sans-serif'
-    g.fillText(abilita ? corto(t.prezzo) : `${TX.livello} ${t.livello}`, L / 2, 238)
+    g.fillText(abilita ? corto(t.prezzo) : manca ? '...' : `${TX.livello} ${t.livello}`, L / 2, 238)
     l.tex.needsUpdate = true
   }
   // mostra o sposta i pezzi secondo i terreni comprati (la geometria dei pezzi è già disegnata dove serve)
+  // lotto 'nord' = capannone dei Grezzi, lotto 'est' = capannone del Controllo: comprandoli compaiono pavimento e muri, spariscono i recinti
   function applica() {
-    const { nord, est } = G.terreni
-    const dy = nord ? E : 0
-    const dx = est ? E : 0
-    metti('muro-nord', 0, -dy)
-    metti('muro-nord-est', 0, -dy)
-    metti('muro-est', dx, 0)
-    metti('muro-est-nord', dx, 0)
-    O['muro-nord-est'].visible = est
-    O['muro-est-nord'].visible = nord
-    O['ovest-nord'].visible = nord
-    O['sud-est'].visible = est
-    O['pav-nord'].visible = nord
-    O['pav-est'].visible = est
-    O['pav-angolo'].visible = nord && est
-    O['recinto-nord'].visible = !nord
-    O['recinto-est'].visible = !est
+    for (const id of Object.keys(lotti)) {
+      const comprato = !!G.terreni[id]
+      O['pav-' + id].visible = comprato
+      O['muro-' + id].visible = comprato
+      O['recinto-' + id].visible = !comprato
+    }
     for (const [id, l] of Object.entries(lotti)) {
       const venduto = G.terreni[id]
       l.g.visible = !venduto

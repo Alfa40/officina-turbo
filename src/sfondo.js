@@ -8,23 +8,28 @@ export function creaSfondo(H) {
   const { S, Z, V, mat, scatola, rnd, albero, siepe, carrello, creaCamion, texCartello, texAsfalto } = H
   // il vecchio edificio-scatola di Blender a ovest (x -21,5..-9,5, y -9..13) sporgerebbe oltre la fabbrica nuova: si toglie dall'immagine.
   // (Il clipping toglie solo dentro la scatola; i piani sono nel mondo, non seguono il gruppo spostato.)
-  S.r.localClippingEnabled = true
-  {
-    const P = (x, y, z, c) => new T.Plane(new T.Vector3(x, y, z), c)
-    const piani = [P(1, 0, 0, 9.3), P(-1, 0, 0, -21.7), P(0, 0, 1, -9.2), P(0, 0, -1, -13.2)]
-    Z.fermi.getObjectByName('terreno').traverse((m) => {
-      if (!m.isMesh) return
-      for (const mm of [].concat(m.material)) if (['mattoni', 'tetto', 'serranda'].includes(mm.name)) { mm.clippingPlanes = piani; mm.clipIntersection = true; mm.clipShadows = true; mm.needsUpdate = true }
-    })
-  }
+  // (nel mondo a reparti il vecchio edificio a ovest e' spostato piu' lontano: niente clipping)
   const gruppo = new T.Group()
   S.scena.add(gruppo)
-  const add = (...o) => gruppo.add(...o)
+  let add = (...o) => gruppo.add(...o)
+  // mette un pezzo di sfondo piu' in la (dx a est, dy a nord): il mondo a reparti ha 3 capannoni da x -41 a 23
+  let off = [0, 0]
+  function spostato(dx, dy, fn) {
+    const g = new T.Group()
+    gruppo.add(g)
+    const prima = add
+    add = (...o) => g.add(...o)
+    off = [dx, dy]
+    fn()
+    off = [0, 0]
+    add = prima
+    g.position.set(dx, 0, -dy)
+  }
 
   // ---------- registro delle aree (x0, y0, x1, y1 nel disegno di Blender) ----------
   const aree = []
   const RISERVE = [
-    ['capannone e terreni da comprare', -9.4, -4.7, 17.6, 24.9],
+    ['capannoni e lotti da comprare', -42.5, -4.7, 24.5, 16.1],
     ['piazzale dei camion', -6.8, -11.7, 10.6, -4.7],
     ['strada e marciapiedi', -62, -21.4, 100, -11.6]
   ]
@@ -258,7 +263,7 @@ export function creaSfondo(H) {
   // ---------- alberi e siepi (con il loro ingombro) ----------
   function alberello(x, y, s = 1) {
     occupa('albero', x - 0.9 * s, y - 0.9 * s, x + 0.9 * s, y + 0.9 * s)
-    albero(x, y, s)
+    albero(x + off[0], y + off[1], s) // alberi e siepi sono a istanze (fuori dal gruppo): lo spostamento si somma qui
   }
   function fila(x0, y0, x1, y1, passo, s = 1) {
     const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / passo))
@@ -266,7 +271,7 @@ export function creaSfondo(H) {
   }
   function siepeFila(x0, x1, y) {
     occupa('siepe', x0 - 0.5, y - 0.5, x1 + 0.5, y + 0.5)
-    siepe(x0, x1, y)
+    siepe(x0 + off[0], x1 + off[0], y + off[1])
   }
 
   // ---------- recinti ----------
@@ -430,23 +435,23 @@ export function creaSfondo(H) {
   // --- prati e cemento (macchie piatte sul terreno)
   prato(-62, 14, -42, 60); prato(-62, -10, -42, 14); prato(-62, -60, -42, -24)
   prato(52, 22, 100, 62); prato(-33, 40.5, 40, 70); prato(40, 52, 52, 70)
-  prato(-33, 13.2, -10.2, 16.8)
+  spostato(-34, 0, () => prato(-33, 13.2, -10.2, 16.8))
   { const gh = mat(0xa8a294, 0.95); piatto(8.6, 12.6, 16.4, 16.1, gh, 0.012); piatto(-8.2, 20.4, 8.4, 23.9, gh, 0.012) } // i terreni da comprare si allungano come il capannone
   cementoPiatto(-44, -24, -19.4, -42) // parcheggio dipendenti
   cementoPiatto(-19, -52, 18, -45) // retro della fabbrica auto
-  cementoPiatto(-33, -9, -9.5, -11.4) // fronte della fabbrica di componenti
-  cementoPiatto(19, -10.3, 40, -1.2) // piazzale dei container
+  spostato(-34, 0, () => cementoPiatto(-33, -9, -9.5, -11.4)) // fronte della fabbrica di componenti
+  spostato(76, 0, () => cementoPiatto(19, -10.3, 34, -1.2)) // piazzale dei container (dietro il luogo 2: i capannoni dei freni stanno tra x 26 e 88)
   // --- vie interne
-  asfaltoPiatto(-40.5, -11.6, -33, 40) // via di servizio a ovest
-  asfaltoPiatto(40, -11.6, 51, 52) // viale a nord-est
-  asfaltoPiatto(51, -9.5, 90, 2) // piazzale di carico a est
+  spostato(-34, 0, () => asfaltoPiatto(-40.5, -11.6, -33, 40)) // via di servizio a ovest
+  asfaltoPiatto(92, -11.6, 103, 52) // viale a nord-est (spostato oltre il luogo 2)
+  asfaltoPiatto(103, -9.5, 142, 2) // piazzale di carico a est
   asfaltoPiatto(18, -35.5, 22, -24.5) // uscita auto nuove della fabbrica
   asfaltoPiatto(22, -24.5, 80, -58) // parcheggio auto nuove
-  carraio(-40.5, -33, true); carraio(41, 50, true); carraio(28, 33, true); carraio(23.5, 27.5, false)
+  spostato(-34, 0, () => carraio(-40.5, -33, true)); carraio(28, 33, true); carraio(23.5, 27.5, false)
   asfaltoPiatto(27, -11.8, 34, -10.3)
 
   // --- fabbrica di componenti (ovest) -----------------------------------------
-  {
+  spostato(-34, 0, () => {
     const e = { nome: 'fabbrica componenti', x0: -33, y0: -9, x1: -9.45, y1: 13, h: 7.5, col: 0x9fb0b8 }
     const r = edificio(e)
     shed(-33, -9, -21, 13, r.tetto, 5.5, 1.7)
@@ -458,9 +463,9 @@ export function creaSfondo(H) {
     // porta d'ingresso con pensilina verso la via
     portone(e, 'S', -13, 1.6, 2.4, false)
     add(scatola(3.4, 0.14, 1.4, mat(0x4f5559, 0.7), -13, -9.7, 2.8))
-  }
+  })
   // --- magazzino logistico (nord-ovest) ---------------------------------------
-  {
+  spostato(-34, 0, () => {
     const e = { nome: 'magazzino logistico', x0: -33, y0: 17, x1: -10, y1: 36, h: 8.5, col: 0xd8d2c0 }
     const r = edificio(e)
     shed(-33, 17, -10, 36, r.tetto, 6, 1.8)
@@ -469,7 +474,7 @@ export function creaSfondo(H) {
     camionFermo(-35.75, 24, Math.PI)
     camionFermo(-35.75, 32, Math.PI)
     sfiato(-14, 20, r.tetto); condizionatore(-14, 28, r.tetto)
-  }
+  })
   // --- fabbrica delle auto (sud) ---------------------------------------------
   {
     const e = { nome: 'fabbrica auto', x0: -16, y0: -45, x1: 18, y1: -22.8, h: 9, col: 0xb7c2c8 }
@@ -526,13 +531,13 @@ export function creaSfondo(H) {
     siepeFila(28.5, 79.5, -23.3)
   }
   // --- piazzale dei container (est) -------------------------------------------
-  {
-    occupa('piazzale container', 19, -10.3, 40.6, -1.2)
-    recinto(19, -10.3, 40.6, -1.2, [['S', 9, 14]])
+  spostato(76, 0, () => {
+    occupa('piazzale container', 19, -10.3, 34, -1.2)
+    recinto(19, -10.3, 34, -1.2, [['S', 9, 14]])
     const cols = [0x5f7fa6, 0xc4694e, 0x6aa079, 0xd9b04c, 0x8a7ab0, 0x9aa0a6]
     const nero = mat(0x2f3338, 0.7)
     for (const yc of [-8.8, -5.9]) {
-      for (const xc of [22.6, 29, 35.4]) {
+      for (const xc of [22.6, 29]) {
         const alt = 1 + Math.floor(Math.random() * 3)
         for (let p = 0; p < alt; p++) {
           const m = mat(scegli(cols), 0.6, 0.2)
@@ -549,9 +554,9 @@ export function creaSfondo(H) {
       add(scatola(1.2, 0.14, 1.0, mat(0xb08a58, 0.9), 21.2 + i * 1.5, -2, 0))
       for (let q = 0; q < 4 + i * 2; q++) add(scatola(0.55, 0.45, 0.45, mat(q % 2 ? 0xc9a56a : 0xb88f55, 0.9), 20.9 + i * 1.5 + (q % 2) * 0.6, -2.25 + (Math.floor(q / 2) % 2) * 0.5, 0.14 + Math.floor(q / 4) * 0.45))
     }
-  }
+  })
   // --- deposito di liquidi: silos e cisterne ----------------------------------
-  {
+  spostato(76, 0, () => {
     occupa('deposito cisterne', 19, 1.5, 35, 15)
     recinto(19, 1.5, 35, 15, [['S', 8, 11]])
     const chiaro = mat(0xdedad2, 0.5, 0.35)
@@ -574,9 +579,9 @@ export function creaSfondo(H) {
     }
     add(scatola(4.4, 0.3, 0.3, acc, 25.7, 7.8, 6.0), scatola(0.3, 0.3, 12, acc, 24.6, 8, 0.6))
     add(scatola(3, 2.4, 2.4, mat(0xcfc7b4, 0.8), 33.2, 12.5, 0), scatola(3.1, 0.15, 2.5, mat(0x8a8782, 0.8), 33.2, 12.5, 2.4))
-  }
+  })
   // --- verniciatura (est) --------------------------------------------------------
-  {
+  spostato(60, 0, () => {
     const e = { nome: 'verniciatura', x0: 56, y0: 2, x1: 82, y1: 22, h: 8.5, col: 0x9aa7a2 }
     const r = edificio(e)
     shed(56, 2, 82, 22, r.tetto, 6, 1.8)
@@ -585,7 +590,7 @@ export function creaSfondo(H) {
     targa(e, 'S', 78, 5.4, '4')
     camionFermo(60, -0.75, -Math.PI / 2); camionFermo(72, -0.75, -Math.PI / 2)
     for (const [x, y] of [[62, 8], [66, 8], [70, 8], [62, 14], [66, 14]]) condizionatore(x, y, r.tetto)
-  }
+  })
   // --- magazzino ricambi (nord) -----------------------------------------------
   {
     const e = { nome: 'magazzino ricambi', x0: 2, y0: 25.5, x1: 40, y1: 50, h: 9.5, col: 0xc9b7a0 }
@@ -599,16 +604,15 @@ export function creaSfondo(H) {
     camionFermo(42.75, 31, 0); camionFermo(42.75, 43, 0)
   }
   // --- verde: viali e prati con alberi ------------------------------------------
-  fila(-43.5, -8, -43.5, 38, 7, 1.1) // lungo la via di servizio, lato ovest
-  fila(-58, -8, -58, 50, 9, 1.4)
+  spostato(-34, 0, () => fila(-43.5, -8, -43.5, 38, 7, 1.1)) // lungo la via di servizio, lato ovest
   fila(-42, -43.4, -21, -43.4, 3.6, 1) // dietro il parcheggio dipendenti
-  fila(-33, 14.9, -11, 14.9, 5.5, 1.1) // fascia verde tra le due fabbriche
-  fila(52.5, 6, 52.5, 46, 6, 1.1) // viale a nord-est
+  spostato(-34, 0, () => fila(-33, 14.9, -11, 14.9, 5.5, 1.1)) // fascia verde tra le due fabbriche
+  fila(52.5, 12, 52.5, 46, 6, 1.1) // viale a nord-est
   for (const [x, y, s] of [[58, 30, 1.3], [64, 36, 1.2], [70, 28, 1.4], [76, 40, 1.2], [60, 46, 1.1], [82, 32, 1.3], [88, 24, 1.1], [86, 48, 1.3], [-45, 62, 1.2], [-20, 56, 1.4], [0, 58, 1.2], [20, 54, 1.3], [-52, -48, 1.3], [-50, -30, 1.2], [-56, -38, 1.4]]) alberello(x, y, s)
-  siepeFila(-33, -10, -10.2) // lungo la fabbrica di componenti
+  spostato(-34, 0, () => siepeFila(-33, -10, -10.2)) // lungo la fabbrica di componenti
 
   // ---------- la vita: fumo, carrello elevatore ----------
-  const elev = { g: carrello(26, -3.3, 0), t: 0 }
+  const elev = { g: carrello(100, -6, 0), t: 0 }
   elev.g.userData.vivo = true
   add(elev.g)
   function muovi(dt) {
@@ -620,7 +624,7 @@ export function creaSfondo(H) {
     }
     elev.t += dt * 0.15
     const q = (Math.sin(elev.t * Math.PI * 2) + 1) / 2
-    elev.g.position.copy(V(26 + q * 13, -3.3, 0))
+    elev.g.position.copy(V(31 + q * 5, -3.3, 0))
     elev.g.rotation.y = Math.cos(elev.t * Math.PI * 2) > 0 ? Math.PI : 0
   }
   controllo()

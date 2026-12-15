@@ -1,6 +1,6 @@
 {
   "versioneSalvataggio": 1,
-  "azzeraVersione": 1,
+  "azzeraVersione": 2,
   "colori": {
     "segno": 16040479,
     "verde": "#4caf6a",
@@ -20,8 +20,8 @@
   },
   "gomma": {
     "parte": 70,
-    "tolleranza": 14,
-    "perfetto": 3
+    "tolleranza": 11,
+    "perfetto": 2.5
   },
   "valvola": {
     "tira": 62
@@ -29,19 +29,30 @@
   "leve": {
     "giro": 325,
     "veloce": 4.2,
-    "scappa": 9
+    "scappa": 9,
+    "duro": 0.72,
+    "morbido": 1,
+    "scappaDuro": 1.25,
+    "scappaMorbido": 0.7,
+    "indietro": 0.55,
+    "impunta": 1.1
   },
   "aria": {
-    "alSecondo": 0.42,
+    "alSecondo": 0.5,
     "scatti": [
       0.8,
       1.2
     ],
     "giusta": 2.2,
-    "verde": 0.1,
+    "verde": 0.08,
     "minima": 1.9,
     "massima": 3.4,
-    "attesa": 900
+    "attesa": 900,
+    "inerzia": 2.2,
+    "risposta": 6,
+    "giustaMin": 2,
+    "giustaMax": 2.4,
+    "perdita": 0.14
   },
   "ghiera": {
     "giri": 2.5
@@ -55,7 +66,20 @@
     ],
     "lancio": 3,
     "gira": 2.6,
-    "verde": 5
+    "verde": 4,
+    "distanza": 75,
+    "correzione": {
+      "min": 11,
+      "max": 50
+    },
+    "scivola": {
+      "prob": 0.3,
+      "gradi": [
+        10,
+        22
+      ]
+    },
+    "duePesi": 0.5
   },
   "coperchio": {
     "parte": -75,
@@ -104,6 +128,32 @@
       ]
     },
     "esposizione": 1.35,
+    "aspetti": [1, 5, 10, 15],
+    "livelloMassimoMacchina": 20,
+    "reparti": {
+      "ruote": {
+        "moltiplicatore": 0.5,
+        "luogo": 1,
+        "capannoni": {
+          "montaggio": { "livello": 1, "prezzo": 0, "macchine": ["smontagomme", "equilibratrice", "rifilatrice", "verniciatura"] },
+          "grezzi": { "livello": 4, "prezzo": 20000, "terreno": "nord", "macchine": ["saldatrice", "pressa", "gommatrice", "forno", "tornio"] },
+          "controllo": { "livello": 11, "prezzo": 60000, "terreno": "est", "macchine": ["imballo"] }
+        }
+      },
+      "freni": {
+        "moltiplicatore": 0.5,
+        "luogo": 2,
+        "capannoni": {
+          "montaggio": { "livello": 25, "prezzo": 400000, "terreno": "f1", "macchine": ["montaggio", "rettifica"] },
+          "grezzi": { "livello": 31, "prezzo": 800000, "terreno": "f2", "macchine": ["fonderia", "pastiglie", "cottura"] },
+          "controllo": { "livello": 40, "prezzo": 1500000, "terreno": "f3", "macchine": [] }
+        }
+      }
+    },
+    "luoghi": {
+      "1": { "nome": "Zona industriale", "pavimento": "cemento", "muri": "mattoni" },
+      "2": { "nome": "Zona nuova", "pavimento": "cemento chiaro", "muri": "intonaco" }
+    },
     "macchine": {
       "smontagomme": {
         "misura": "piccolo",
@@ -320,24 +370,32 @@
       "passo": 1.3
     },
     "carico": 4,
+    "trasporto": {
+      "ordine": ["carrello", "tunnel"],
+      "carrello": { "prezzo": 15000, "velocita": 1.6 },
+      "tunnel": { "prezzo": 90000, "velocita": 2.6 }
+    },
     "terreno": {
       "est": {
-        "prezzo": 3000000,
-        "livello": 40
+        "prezzo": 60000,
+        "livello": 11
       },
       "nord": {
-        "prezzo": 1000000,
-        "livello": 30
-      }
+        "prezzo": 20000,
+        "livello": 4
+      },
+      "f1": { "prezzo": 400000, "livello": 25, "richiede": "ruote" },
+      "f2": { "prezzo": 800000, "livello": 31, "richiede": "ruote" },
+      "f3": { "prezzo": 1500000, "livello": 40, "richiede": "ruote" }
     },
     "vista": {
       "guarda": [
-        0.2,
+        -3,
         0,
-        -1
+        -2
       ],
-      "largo": 20,
-      "alto": 19,
+      "largo": 26,
+      "alto": 24,
       "su": 48,
       "lato": 18
     },
@@ -1224,12 +1282,12 @@
       "fascia": 3,
       "finestre": [
         [
-          -6.9,
-          -5.3
+          -10.8,
+          -9.2
         ],
         [
-          5.8,
-          7.4
+          1.4,
+          3
         ]
       ]
     },
@@ -1447,6 +1505,43 @@
     "tocca": {
       "vicino": 44
     },
-    "spazio": 4.6
+    "spazio": 4.6,
+    "varia": {
+      "imprevisto": 0.35,
+      "caratteri": {
+        "duro": 0.3,
+        "morbido": 0.3
+      },
+      "tieni": {
+        "verdeLargo": [
+          0.12,
+          0.2
+        ],
+        "verdeMin": 0.5,
+        "verdeMax": 0.88,
+        "sale": [
+          0.8,
+          1.25
+        ],
+        "rallenta": 0.3,
+        "rallentaSec": 0.7
+      },
+      "segui": {
+        "fuori": [
+          0.8,
+          1.05
+        ],
+        "tolleranza": [
+          0.85,
+          1.1
+        ]
+      },
+      "trascina": {
+        "aggancio": [
+          0.8,
+          1
+        ]
+      }
+    }
   }
 }

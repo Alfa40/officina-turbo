@@ -10,7 +10,7 @@ import { sveglia, suona, aria, motore } from './suoni.js'
 import { creaGestiVista } from './gesti-vista.js'
 import { RAD, creaMovimenti, creaMano, creaSegno, giroCorto, sposta } from './aiuti.js'
 import { passoCerchio, passoValvola, passoGomma, passoLeve, passoAria, passoCoperchio } from './passi-banco.js'
-import { passoGhiera, passoPesi, giraRuota } from './passi-macchina.js'
+import { passoGhiera, passoPesi, giraRuota, girataRuota, Z_FERMA } from './passi-macchina.js'
 
 const $ = (q) => document.querySelector(q)
 
@@ -26,7 +26,7 @@ const [PRIMO, ULTIMO] = [opz.primo, opz.ultimo]
 const GOMMA = { libera: [0, 1, 1, 0.3], fuori: [0, 0, 0, 0], sgonfia: [0, 1, 0, 0], finita: [0, 1, 1, 1] }
 const VISTA_FINE = { guarda: [0, 0.98, 0.42], largo: 0.95, alto: 1.45, su: 14, lato: 0 }
 const IN_PIEDI = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 2)
-const G = { angolo: -72 * RAD, scarto: 0, giro: 0, ghieraStretta: 0, pesoMesso: null, daTogliere: [], voti: {}, mov: creaMovimenti() }
+const G = { angolo: -72 * RAD, scarto: 0, giro: 0, ghieraStretta: 0, pesiMessi: [], daTogliere: [], voti: {}, mov: creaMovimenti() }
 const S = ctx.S
 let passo = null // passo attivo
 let k = 0
@@ -54,7 +54,7 @@ function componi(st) {
   const man = creaManometro()
   man.gruppo.position.set(0, 0.0735, 0.135)
   p.pistola.add(man.gruppo)
-  G.man = { valore: 0, trema: 0, passo: (dt) => man.segna(G.man.valore, dt, G.man.trema) }
+  G.man = { valore: 0, trema: 0, passo: (dt) => man.segna(G.man.valore, dt, G.man.trema), zona: man.zona }
 
   // equilibratrice: schermo, vassoio con i pesi, gancio della ghiera
   const e = new T.Vector3().fromArray(m.equilibratrice)
@@ -115,8 +115,8 @@ function prepara(n) {
   G.segno.via()
   aria(0)
   motore(0)
-  for (const o of G.daTogliere.splice(0)) if (o !== G.pesoMesso || n <= 6) o.removeFromParent()
-  if (n <= 6) { G.pesoMesso?.removeFromParent(); G.pesoMesso = null }
+  for (const o of G.daTogliere.splice(0)) if (!G.pesiMessi.includes(o) || n <= 6) o.removeFromParent()
+  if (n <= 6) { for (const o of G.pesiMessi.splice(0)) o.removeFromParent() }
   posaAttrezzi(p, m)
   for (const t of Object.keys(POSTI)) p[t].rotation.order = 'XYZ'
   G.man.valore = G.man.trema = 0
@@ -137,7 +137,7 @@ function prepara(n) {
   p.copricerchio.rotation.set(0, 0, 0)
   G.ghieraStretta = 0
   const avvitata = n === 6
-  p.ghiera.position.copy(avvitata ? new T.Vector3().fromArray(m.equilibratrice).add(new T.Vector3(0, 0, 0.0365)) : G.gancio)
+  p.ghiera.position.copy(avvitata ? new T.Vector3().fromArray(m.equilibratrice).add(new T.Vector3(0, 0, Z_FERMA)) : G.gancio)
   p.ghiera.quaternion.setFromAxisAngle(new T.Vector3(0, 0, 1), 0.3).multiply(IN_PIEDI)
   if (avvitata) G.ghieraStretta = 0.3 - G.giro || 1e-6
   if (macchina) giraRuota(G, G.giro)
@@ -155,7 +155,7 @@ async function vaiAlPasso(n, viaggio = true) {
   if (viaggio && n === 5) {
     S.inquadra({ guarda: [0.8, 1.05, 0], largo: 1.5, alto: 1.4, su: 24, lato: 0 })
     suona.prendi()
-    await sposta(G, ruota, new T.Vector3().fromArray(m.equilibratrice), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), G.giro).multiply(IN_PIEDI), 1.25, 0.28)
+    await sposta(G, ruota, new T.Vector3().fromArray(m.equilibratrice), girataRuota(G.giro), 1.25, 0.28)
     suona.posa()
   }
   if (viaggio && n === 7) {

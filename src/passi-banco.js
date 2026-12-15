@@ -5,6 +5,7 @@ import { N } from './dati.js'
 import { suona, aria } from './suoni.js'
 import { POSTI } from './posti.js'
 import { RAD, limita, giroCorto, vibra, cade, molla, sposta, creaPosa } from './aiuti.js'
+import { tra, capita, carattere } from './varia.js'
 
 const SU = new T.Vector3(0, 1, 0)
 // gradi che mancano al posto buono più vicino: un foro dei bulloni sulla spina e la valvola verso chi gioca
@@ -199,7 +200,16 @@ export function passoLeve(G) {
   const centro = new T.Vector3().fromArray(m.ruota)
   const leva = p.leva
   const TUTTO = N.leve.giro * RAD
+  const L = N.leve
   const { gomma: g } = p
+  // ogni gomma e' diversa: dura (si va piano, ma scappa meno) o morbida (va in fretta, ma scappa subito)
+  const car = carattere()
+  const velMax = L.veloce * (car === 'duro' ? L.duro : car === 'morbido' ? L.morbido : 1)
+  const scappaSoglia = L.scappa * (car === 'duro' ? L.scappaDuro : car === 'morbido' ? L.scappaMorbido : 1)
+  // imprevisti: la leva scivola indietro a un certo punto, o la gomma si impunta e bisogna fermarsi un attimo
+  let indietroA = capita() ? tra(0.3, 0.75) * TUTTO : -1
+  let impuntaA = capita() ? tra(0.25, 0.85) * TUTTO : -1
+  let blocca = 0
   let st = 'prendi' // prendi, mano, gira, fatto
   let inizio = 0
   let verso = 0
@@ -285,16 +295,27 @@ export function passoLeve(G) {
       if (st === 'gira') {
         const manca = verso ? dito - fatto : 0
         velocita += (manca / 0.12 - velocita) * Math.min(1, dt * 8)
-        if (velocita > N.leve.scappa) { // troppo veloce: la leva scappa
+        if (velocita > scappaSoglia || (blocca > 0 && manca > 0.55)) { // troppo veloce (o si spinge mentre la gomma e' impuntata): la leva scappa
           scappate++
           velocita = 0
+          blocca = 0
           st = 'prendi'
           suona.scappa()
           vibra([20, 40, 20])
           riponi(G, 'leva')
           return
         }
-        const avanti = limita(manca, 0, N.leve.veloce * dt)
+        if (indietroA > 0 && fatto >= indietroA) { // la leva scivola: si perde un pezzo di strada
+          indietroA = -1
+          fatto = Math.max(0, fatto - L.indietro)
+          dito = fatto
+          velocita = 0
+          suona.scappa()
+          vibra([30, 30])
+        }
+        if (impuntaA > 0 && fatto >= impuntaA) { impuntaA = -1; blocca = L.impunta; suona.scappa(); vibra(30) }
+        if (blocca > 0) blocca -= dt
+        const avanti = blocca > 0 ? 0 : limita(manca, 0, velMax * dt)
         fatto += avanti
         tac += avanti
         if (tac > 0.3) { tac = 0; suona.gomma(); vibra(6) }
@@ -310,7 +331,7 @@ export function passoLeve(G) {
         v.uInizio.value = inizio - G.angolo - G.scarto
         v.uVerso.value = verso || 1
         v.uFatto.value = fatto
-        g.position.y = 0.036 * (1 - fatto / TUTTO) + 0.0015 * sforzo * Math.sin(fatto * 30)
+        g.position.y = 0.036 * (1 - fatto / TUTTO) + 0.0015 * sforzo * Math.sin(fatto * 30) + (blocca > 0 ? 0.002 * Math.sin(performance.now() / 14) : 0)
         if (fatto >= TUTTO) chiudi()
       }
     },
@@ -340,13 +361,17 @@ export function passoAria(G) {
   let pausa = 0
   let scatti = 0
   let colpo = 0
+  let vbar = 0 // quanto sale la lancetta ora (bar al secondo): non si ferma subito se si toglie il dito
+  const giusta = tra(A.giustaMin, A.giustaMax) // la pressione giusta cambia da ruota a ruota
+  const perdita = capita() // imprevisto: una piccola perdita, la lancetta scende piano da ferma
+  G.man.zona?.(giusta) // la zona verde del manometro sta dove serve a questa ruota
   const meta = new T.Vector3()
   const presa = () => S.aSchermo(pist.localToWorld(new T.Vector3(0, 0.03, 0.17)))
   async function chiudi() {
     st = 'fatto'
     aria(0)
     suona.tac()
-    const d = Math.abs(bar - A.giusta)
+    const d = Math.abs(bar - giusta)
     await riponi(G, 'pistola')
     G.man.valore = 0
     G.finito(d <= A.verde ? 1 : limita(1 - (d - A.verde) * 1.7, 0.1, 0.95), tondo(bar, 1))
@@ -389,7 +414,11 @@ export function passoAria(G) {
       st === 'prendi' || st === 'mano' ? G.segno.metti(punta, dir, 0.014) : G.segno.via()
       if (st !== 'gonfia') return
       aria(preme ? 0.16 : 0, 1 + bar * 0.12)
-      if (preme) bar = Math.min(A.massima, bar + A.alSecondo * dt * (scatti < 2 ? 1.15 : 1))
+      // la lancetta ha inerzia: sale piano quando premi e continua a salire ancora un po' quando togli il dito
+      if (preme) vbar += (A.alSecondo * (scatti < 2 ? 1.15 : 1) - vbar) * Math.min(1, dt * A.risposta)
+      else { vbar *= Math.exp(-dt * A.inerzia); if (vbar < 0.01) vbar = 0 }
+      bar = Math.min(A.massima, bar + vbar * dt)
+      if (perdita && !preme && vbar === 0 && bar > 0) bar = Math.max(0, bar - A.perdita * dt)
       if (scatti < 2 && bar > A.scatti[scatti]) { // i bordi della gomma scattano contro il cerchio
         scatti++
         colpo = 1
@@ -402,8 +431,8 @@ export function passoAria(G) {
       v.uGonfia.value = Math.min(1, bar / 1.5) + Math.max(0, bar - 2.4) * 0.35
       pist.position.copy(punta).addScaledVector(dir, -0.004 + colpo * 0.004 * Math.sin(colpo * 20))
       G.man.valore = bar
-      G.man.trema = preme ? 0.05 : 0
-      if (!preme && bar >= A.minima) { pausa += dt * 1000; if (pausa > A.attesa) chiudi() }
+      G.man.trema = preme ? 0.05 : vbar > 0 ? 0.03 : 0
+      if (!preme && vbar === 0 && bar >= A.minima) { pausa += dt * 1000; if (pausa > A.attesa) chiudi() }
     },
     mano() {
       if (st === 'prendi') return [pist.localToWorld(new T.Vector3(0, 0.03, 0.17)), punta]

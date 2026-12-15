@@ -7,6 +7,7 @@ import { TESTI, N, COLORI } from './dati.js'
 import { sveglia, suona } from './suoni.js'
 import { creaMano, creaMovimenti, limita, piano } from './aiuti.js'
 import { creaGestiVista } from './gesti-vista.js'
+import { varianteTieni, varianteSegui, varianteAggancio } from './varia.js'
 
 const $ = (q) => document.querySelector(q)
 export const N_PASSI = { pressa: 2, saldatrice: 1, verniciatura: 1, imballo: 2, forno: 2, tornio: 1, gommatrice: 2, rifilatrice: 1, fonderia: 2, rettifica: 1, pastiglie: 2, cottura: 2, montaggio: 3 } // passi di ogni macchinario (per la barra)
@@ -81,6 +82,7 @@ function segui(o) {
     return a.clone().lerp(b, (q - lung[i - 1]) / Math.max(1e-6, lung[i] - lung[i - 1]))
   }
   guida(pts, o.chiusa)
+  const vs = varianteSegui() // ogni pezzo e' un po' diverso: strada piu' o meno tollerante
   let s = 0
   let errore = 0
   let volte = 0
@@ -96,10 +98,10 @@ function segui(o) {
       let meglio = s
       let d = q.distanceTo(punto(s))
       for (let t = s; t <= s + H.segui.avanti; t += 0.005) { const e = q.distanceTo(punto(t)); if (e < d) { d = e; meglio = t } }
-      if (d > H.segui.fuori) return
+      if (d > H.segui.fuori * vs.fuori) return
       if (meglio > s) { errore += d; volte++; s = meglio; S.segui(punto(s), 0.3) } // la camera segue la torcia
       if (s - ultimo > 0.012) { ultimo = s; o.scia?.(punto(s), s / totale); tempo > 0.05 && suona.tic?.() }
-      if (s >= totale) fine(limita(1 - (errore / Math.max(1, volte)) / H.segui.tolleranza * 0.5, 0, 1))
+      if (s >= totale) fine(limita(1 - (errore / Math.max(1, volte)) / (H.segui.tolleranza * vs.tolleranza) * 0.5, 0, 1))
     },
     su() {},
     anima() {}
@@ -109,9 +111,12 @@ function segui(o) {
 function tieni(o) {
   let v = 0
   let giu = false
+  const va = varianteTieni(H.tieni) // zona verde in un punto diverso, barra piu' lenta o veloce, a volte si impunta
+  let fermo = 0 // secondi che mancano alla fine del rallentamento
+  let rallentato = !va.rallenta
   misura.classList.add('si')
-  misura.style.setProperty('--da', `${H.tieni.verde[0] * 100}%`)
-  misura.style.setProperty('--a', `${H.tieni.verde[1] * 100}%`)
+  misura.style.setProperty('--da', `${va.verde[0] * 100}%`)
+  misura.style.setProperty('--a', `${va.verde[1] * 100}%`)
   const segna = () => misura.style.setProperty('--v', `${Math.min(1, v) * 100}%`)
   segna()
   return {
@@ -122,13 +127,17 @@ function tieni(o) {
     su() {
       giu = false
       if (v < 0.04) return
-      misura.classList.remove('si')
-      const [a, b] = H.tieni.verde
+      misura.classList.remove('si', 'impunta')
+      const [a, b] = va.verde
       const fuori = v < a ? a - v : v > b ? v - b : 0
       fine(limita(1 - fuori * 3, 0, 1))
     },
     anima(dt) {
-      if (giu) v = Math.min(1.1, v + dt * H.tieni.sale)
+      if (giu) {
+        if (!rallentato && v >= va.rallenta.a) { rallentato = true; fermo = va.rallenta.sec; suona.scappa?.(); misura.classList.add('impunta') }
+        if (fermo > 0) { fermo -= dt; if (fermo <= 0) misura.classList.remove('impunta') }
+        v = Math.min(1.1, v + dt * va.sale * (fermo > 0 ? va.rallenta.forza : 1))
+      }
       segna()
       o.effetto?.(Math.min(1, v), dt)
     }
@@ -138,6 +147,7 @@ function tieni(o) {
 function trascina(o) {
   const og = o.oggetto
   const da = og.position.clone()
+  const aggancio = H.trascina.aggancio * varianteAggancio()
   let preso = false
   return {
     vista: o.vista,
@@ -148,10 +158,10 @@ function trascina(o) {
       if (!preso) return
       preso = false
       const d = Math.hypot(og.position.x - o.a.x, og.position.z - o.a.z)
-      if (d > H.trascina.aggancio) { mov.vai(0.3, (q) => og.position.lerp(da, q)); return }
+      if (d > aggancio) { mov.vai(0.3, (q) => og.position.lerp(da, q)); return }
       const via = og.position.clone()
       passo = null
-      mov.vai(0.3, (q) => og.position.lerpVectors(via, o.a, piano(q))).then(() => { suona.posa?.(); fine(limita(1 - d / H.trascina.aggancio * 0.4, 0, 1)) })
+      mov.vai(0.3, (q) => og.position.lerpVectors(via, o.a, piano(q))).then(() => { suona.posa?.(); fine(limita(1 - d / aggancio * 0.4, 0, 1)) })
     },
     anima() {}
   }

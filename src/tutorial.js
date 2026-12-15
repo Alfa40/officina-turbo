@@ -1,6 +1,7 @@
 // Tutorial obbligatorio dell'inizio: un passo alla volta, una frase corta in alto, la manina (o un contorno sul tasto) sul punto
 // giusto e tocchi bloccati su tutto il resto. I passi si controllano da soli sullo stato del gioco ("fatto quando...").
 // Frasi in lingue/*.json (capannone.tutorial.*), premio in dati.json (capannone.tutorial.premio).
+import { senzaTutorial } from './prova.js'
 export function creaTutorial({ G, C, TX, lavorano, avviso, suona, salva, conti, livello }) {
   const IMPOSTAZIONI = ['azzera', 'annulla', 'suoni', 'vibra', 'tutorial'] // tasti della finestra impostazioni: mai bloccati
   const flag = () => G.tutFlag
@@ -42,7 +43,7 @@ export function creaTutorial({ G, C, TX, lavorano, avviso, suona, salva, conti, 
   const ruotaMacchina = () => lavorano().find((m) => m.nome === 'smontagomme')
   const sugFatta = (s) => G.sug.includes(s.id) || (s.tipo === 'macchina' && lavorano().some((m) => m.nome === s.cosa)) || (s.tipo === 'ruota' && ruotaMacchina()?.modello === s.cosa)
   const sugOk = (s) => livello() >= s.livello && !sugFatta(s) && (s.tipo !== 'ruota' || !!ruotaMacchina())
-  const sugCorrente = () => (G.sug && G.tutFatto && !bloccante() ? SUG().find(sugOk) || null : null)
+  const sugCorrente = () => (!senzaTutorial && G.sug && G.tutFatto && !bloccante() ? SUG().find(sugOk) || null : null)
   function passoSug() {
     const s = sugCorrente()
     if (!s) return null

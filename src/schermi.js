@@ -19,6 +19,9 @@ export function creaManometro() {
   const { c, x, t } = tela(512, 512)
   const A = N.aria
   const angolo = (bar) => (-225 + (270 * bar) / 4) * (Math.PI / 180)
+  // il quadrante si disegna di nuovo quando cambia la pressione giusta (diversa da ruota a ruota)
+  function disegna(giusta) {
+  x.setTransform(1, 0, 0, 1, 0, 0)
   x.fillStyle = '#f3f1ea'
   x.fillRect(0, 0, 512, 512)
   x.translate(256, 256)
@@ -31,7 +34,7 @@ export function creaManometro() {
   }
   arco(0, 4, '#d9d6cc')
   arco(2.5, 4, COLORI.rosso)
-  arco(A.giusta - A.verde, A.giusta + A.verde, COLORI.verde, 40)
+  arco(giusta - A.verde, giusta + A.verde, COLORI.verde, 40)
   x.fillStyle = x.strokeStyle = '#26282b'
   x.textAlign = 'center'
   x.textBaseline = 'middle'
@@ -50,6 +53,8 @@ export function creaManometro() {
   x.fillText('bar', 0, 104)
   x.setTransform(1, 0, 0, 1, 0, 0)
   t.needsUpdate = true
+  }
+  disegna(A.giusta)
   const g = new T.Group()
   const disco = new T.Mesh(new T.CircleGeometry(0.0352, 48), new T.MeshStandardMaterial({ map: t, roughness: 0.5 }))
   disco.rotation.x = -Math.PI / 2
@@ -63,6 +68,7 @@ export function creaManometro() {
   let mostrato = 0
   return {
     gruppo: g,
+    zona: disegna,
     // la lancetta insegue il valore con un piccolo tremolio
     segna(bar, dt, trema = 0) {
       mostrato += (bar - mostrato) * Math.min(1, dt * 14)
