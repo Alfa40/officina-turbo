@@ -1766,8 +1766,14 @@ function rimuoviMacchina(m) {
   G.macchine.splice(G.macchine.indexOf(m), 1)
 }
 // ---------- vendita di un macchinario: torna la metà di tutto quello che si è speso (macchina, operaio, miglioramenti) ----------
-const speso = (prezzo, livello) => prezzo + C.operaio.migliora * livello * (livello - 1) / 2
-const valoreVendita = (m) => Math.round((speso(C.macchine[m.nome].prezzo, m.livello) + (m.operaio ? speso(C.operaio.prezzo, m.operaio.livello) : 0)) / 2)
+// costo di salire dal livello indicato al successivo: cresce a ogni livello (dati.json → operaio.crescita)
+// e con il macchinario: più è avanzato (prezzo alto), più costano operaio e miglioramenti (radice del rapporto col prezzo dello smontagomme)
+const fattoreMacchina = (nome) => Math.sqrt(C.macchine[nome].prezzo / C.macchine.smontagomme.prezzo)
+const arrotonda5 = (x) => Math.max(5, Math.round(x / 5) * 5)
+const costoMigl = (livello, nome) => arrotonda5(C.operaio.migliora * C.operaio.crescita ** (livello - 1) * fattoreMacchina(nome))
+const costoOperaio = (nome) => arrotonda5(C.operaio.prezzo * fattoreMacchina(nome))
+const speso = (prezzo, livello, nome) => { let t = prezzo; for (let l = 1; l < livello; l++) t += costoMigl(l, nome); return t }
+const valoreVendita = (m) => Math.round((speso(C.macchine[m.nome].prezzo, m.livello, m.nome) + (m.operaio ? speso(costoOperaio(m.nome), m.operaio.livello, m.nome) : 0)) / 2)
 // perché non si può vendere (testo), o null
 function nonSiVende(m) {
   const unico = G.macchine.filter((x) => x.nome === m.nome).length === 1
@@ -3129,8 +3135,8 @@ try {
     history.replaceState(null, '', location.pathname)
   }
   OB = creaObiettivi({ C, G, livello: livelloOra, lavorano })
-  tut = creaTutorial({ G, C, TX, lavorano, avviso, suona, salva, conti, livello: livelloOra })
-  SC = creaSchermate({ segna: (k) => tut?.segna(k), tutAttivo: () => !!tut?.attivo(), tutRiavvia: () => tut.riavvia(), suoniAccesi, cambiaSuoni, vibraAccesa, cambiaVibra, azzera, C, K, G, TX, FIN, OB, mostraPremio, compra, conti, aggiornaBacheca, moneta: MONETA, corto, tasto, puoiAMano, entraAMano, sbloccato, paga, salva, assumi, vendiMacchina, valoreVendita, nonSiVende, modoNastro, solleva, aggiornaSegni, ED,
+  tut = creaTutorial({ G, C, TX, costoOperaio, lavorano, avviso, suona, salva, conti, livello: livelloOra })
+  SC = creaSchermate({ segna: (k) => tut?.segna(k), tutAttivo: () => !!tut?.attivo(), tutRiavvia: () => tut.riavvia(), suoniAccesi, cambiaSuoni, vibraAccesa, cambiaVibra, azzera, C, K, G, TX, FIN, OB, mostraPremio, compra, conti, aggiornaBacheca, moneta: MONETA, corto, tasto, puoiAMano, entraAMano, sbloccato, paga, salva, assumi, vendiMacchina, valoreVendita, costoMigl, costoOperaio, nonSiVende, modoNastro, solleva, aggiornaSegni, ED,
     assumiMagazziniere, autoRegola, autoCambia, livelloMag, tipiMag, scortaDi, cambiaModello, compraTerreno, compraTrasporto, compraTunnelFreni, vaiAlLuogo, luogoPronto, luoghi: luoghiEsistenti, suona, accettaOrdine, continuaOrdine, pagaOrdine, cambiaOrdine, saltaAttesa, valoreSpeciale: (p) => Math.round(K.valore(p) * C.speciali.paga * bonusCamion()), valorePrevisto, stradaOrdine, iconaOrdine, avviso, nuovaMacchina, materialiPer, iconaRuota })
   caricato = true
   tut.aggiorna()

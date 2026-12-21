@@ -115,15 +115,15 @@ export function creaSchermate(X) {
         <div class="barre">${barra(TX.ui.resa, teorico ? r / teorico : 0, `${fmt(r)} / ${fmt(teorico)}`)}${m.operaio ? barra(TX.ui.qualita, chance4(m.operaio.livello), `${Math.round(chance4(m.operaio.livello) * 100)}%`, true) : ''}${mat}</div>`
     }
     const migliora = () => {
-      const pm = C.operaio.migliora * m.livello
+      const pm = X.costoMigl(m.livello, m.nome)
       const alMassimo = m.livello >= C.livelloMassimoMacchina
       const card = alMassimo
         ? `<div class="stato"><i></i>${TX.ui.macchina} ${TX.ui.livelloN} ${m.livello} · ${TX.ui.massimo}</div>`
         : riga('', `${TX.ui.macchina} ${TX.ui.livelloN} ${m.livello}`, `${TX.ui.tempoPezzo}: ${fmt(durata(m))} → ${fmt(durata(m, m.livello + 1))} ${TX.ui.secondi}`, X.tasto('migliora', TX.migliora, 'macchina', pm))
       const o = m.operaio
       const op = o
-        ? riga('', `${TX.ui.operaio} ${TX.ui.livelloN} ${o.livello}`, `${TX.ui.qualita}: ${Math.round(chance4(o.livello) * 100)}% → ${Math.round(chance4(o.livello + 1) * 100)}%`, X.tasto('migliora', TX.migliora, 'operaio', C.operaio.migliora * o.livello))
-        : riga('', TX.ui.nessunOperaio, `${TX.ui.qualita}`, X.tasto('assumi', TX.assumi, '', C.operaio.prezzo))
+        ? riga('', `${TX.ui.operaio} ${TX.ui.livelloN} ${o.livello}`, `${TX.ui.qualita}: ${Math.round(chance4(o.livello) * 100)}% → ${Math.round(chance4(o.livello + 1) * 100)}%`, X.tasto('migliora', TX.migliora, 'operaio', X.costoMigl(o.livello, m.nome)))
+        : riga('', TX.ui.nessunOperaio, `${TX.ui.qualita}`, X.tasto('assumi', TX.assumi, '', X.costoOperaio(m.nome)))
       return `${card}${op}`
     }
     const opzioni = () => {
@@ -145,10 +145,10 @@ export function creaSchermate(X) {
       schede: [{ id: 'info', nome: TX.scheda.info, html: info, vivo: true }, { id: 'migliora', nome: TX.scheda.migliora, html: migliora }, { id: 'opzioni', nome: TX.scheda.opzioni, html: opzioni, vivo: true }],
       az: {
         migliora(v) {
-          if (v === 'operaio') { if (!m.operaio || !X.paga(C.operaio.migliora * m.operaio.livello)) return; m.operaio.livello++ } else { if (!X.paga(C.operaio.migliora * m.livello)) return; m.livello++ }
+          if (v === 'operaio') { if (!m.operaio || !X.paga(X.costoMigl(m.operaio.livello, m.nome))) return; m.operaio.livello++ } else { if (!X.paga(X.costoMigl(m.livello, m.nome))) return; m.livello++ }
           X.salva(); macchina(m, 'migliora'); X.segna?.('migliora')
         },
-        assumi() { if (!X.paga(C.operaio.prezzo)) return; X.assumi(m); X.salva(); macchina(m, 'migliora') },
+        assumi() { if (!X.paga(X.costoOperaio(m.nome))) return; X.assumi(m); X.salva(); macchina(m, 'migliora') },
         disegna() { FIN.chiudi(); X.modoNastro(true) },
         sposta() { FIN.chiudi(); X.solleva(m); X.aggiornaSegni() },
         vendi() { confermaVendita(m) },

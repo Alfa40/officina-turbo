@@ -2,7 +2,7 @@
 // giusto e tocchi bloccati su tutto il resto. I passi si controllano da soli sullo stato del gioco ("fatto quando...").
 // Frasi in lingue/*.json (capannone.tutorial.*), premio in dati.json (capannone.tutorial.premio).
 import { senzaTutorial } from './prova.js'
-export function creaTutorial({ G, C, TX, lavorano, avviso, suona, salva, conti, livello }) {
+export function creaTutorial({ G, C, TX, costoOperaio, lavorano, avviso, suona, salva, conti, livello }) {
   const IMPOSTAZIONI = ['azzera', 'annulla', 'suoni', 'vibra', 'tutorial'] // tasti della finestra impostazioni: mai bloccati
   const flag = () => G.tutFlag
   const ha = (nome) => lavorano().some((m) => m.nome === nome)
@@ -12,18 +12,19 @@ export function creaTutorial({ G, C, TX, lavorano, avviso, suona, salva, conti, 
     { id: 'vista', fatto: () => flag().vista, mira: { mondo: 'vista' }, tocco: [], az: [] },
     { id: 'compra', fatto: () => lavorano().length > 0, mira: { mondo: 'ufficio', dom: ['[data-az=compra]', '[data-az=tecnica][data-v=smontagomme]'] }, tocco: ['ufficio'], az: ['tecnica', 'indietro', 'compra'], entra: servono(C.macchine.smontagomme.prezzo) },
     { id: 'posa', indietro: () => !G.su && !lavorano().length, fatto:() => lavorano().length > 0 && !G.su, mira: { dom: ['#conferma'] }, tocco: [], az: [] },
-    { id: 'sposta', fatto: () => flag().sposta, mira: { mondo: 'macchina', dom: ['#conferma'] }, tocco: [], az: [], tieni: true }, // sollevato il macchinario, si illumina Conferma
-    { id: 'operaio', fatto: () => !!lavorano()[0]?.operaio, mira: { mondo: 'macchina', dom: ['[data-az=assumi]'] }, tocco: ['macchina'], az: ['assumi'], scheda: 'migliora', entra: servono(C.operaio.prezzo) },
+    { id: 'operaio', fatto: () => !!lavorano()[0]?.operaio, mira: { mondo: 'macchina', dom: ['[data-az=assumi]'] }, tocco: ['macchina'], az: ['assumi'], scheda: 'migliora', entra: servono(costoOperaio('smontagomme')) },
     { id: 'ordina', fatto: () => flag().ordine, mira: { mondo: 'magazzino', dom: ['[data-az=ordina]'] }, tocco: ['magazzino'], az: ['ordina'], entra: servono(C.materiali.cerchio.prezzo * C.ordina * 2) },
     { id: 'migliora', fatto: () => flag().migliora, mira: { mondo: 'macchina', dom: ['[data-az=migliora]', '[data-scheda=info] ~ [data-scheda=migliora]'] }, tocco: ['macchina'], az: ['migliora'], scheda: 'migliora', entra: servono(C.operaio.migliora * 2) },
-    // fatto solo quando la finestra dei camion è stata guardata e chiusa (se no si chiudeva appena aperta)
-    { id: 'consegne', get testo() { return flag().consegne ? 'consegneVedi' : 'consegne' }, fatto: () => flag().consegne && !document.querySelector('#scheda.si'), mira: { mondo: 'spiazzo', dom: ['#scheda.si .chiudi'] }, tocco: ['consegne'], az: [] },
     // un ordine facile fatto a mano: con i soldi si comprano l'equilibratrice e il suo operaio (chi rifà il tutorial lo salta)
     { id: 'bacheca', fatto: () => (G.tutFatto ? flag().bacheca : flag().ordineAccettato), mira: { mondo: 'bacheca', dom: ['[data-az=accetta]'] }, tocco: ['bacheca'], az: ['accetta'] },
     { id: 'consegnato', fatto: () => G.tutFatto || flag().ordinePagato, mira: { mondo: 'bacheca', dom: ['[data-az=ritiraFine]', '[data-az=continua]'] }, tocco: ['bacheca'], az: ['continua', 'ritiraFine', 'ritiraFineVideo'] },
     { id: 'compra2', fatto: () => G.tutFatto || ha('equilibratrice'), mira: { mondo: 'ufficio', dom: ['[data-az=compra][data-v=equilibratrice]', '[data-az=tecnica][data-v=equilibratrice]'] }, tocco: ['ufficio'], az: ['tecnica', 'indietro', 'compra', 'reparto'], solo: 'equilibratrice', entra: () => { G.guida = 3; servono(C.macchine.equilibratrice.prezzo)() } },
     { id: 'posa2', testo: 'posa', indietro: () => !G.tutFatto && !G.su && !ha('equilibratrice'),fatto: () => G.tutFatto || (ha('equilibratrice') && !G.su), mira: { dom: ['#conferma'] }, tocco: [], az: [] },
-    { id: 'operaio2', fatto: () => G.tutFatto || !!lavorano().find((m) => m.nome === 'equilibratrice')?.operaio, mira: { mondo: 'equilibratrice', dom: ['[data-az=assumi]'] }, tocco: ['macchina'], az: ['assumi'], scheda: 'migliora', entra: servono(C.operaio.prezzo) },
+    { id: 'operaio2', fatto: () => G.tutFatto || !!lavorano().find((m) => m.nome === 'equilibratrice')?.operaio, mira: { mondo: 'equilibratrice', dom: ['[data-az=assumi]'] }, tocco: ['macchina'], az: ['assumi'], scheda: 'migliora', entra: servono(costoOperaio('equilibratrice')) },
+    // le cose generiche, dopo l'equilibratrice: spostare un macchinario (si tiene premuto, poi Conferma) e la piazzola dei camion
+    { id: 'sposta', fatto: () => flag().sposta, mira: { mondo: 'macchina', dom: ['#conferma'] }, tocco: [], az: [], tieni: true }, // sollevato il macchinario, si illumina Conferma
+    // fatto solo quando la finestra dei camion è stata guardata e chiusa (se no si chiudeva appena aperta)
+    { id: 'consegne', get testo() { return flag().consegne ? 'consegneVedi' : 'consegne' }, fatto: () => flag().consegne && !document.querySelector('#scheda.si'), mira: { mondo: 'spiazzo', dom: ['#scheda.si .chiudi'] }, tocco: ['consegne'], az: [] },
     // per finire: cosa c'è ancora, una frase e la manina; si va avanti toccando la striscia. Qui non si blocca più niente
     { id: 'finale0', avanti: true, fatto: () => flag().finale0, mira: { dito: '#livello', dom: ['#livello'] } },
     { id: 'finale1', avanti: true, fatto: () => flag().finale1, mira: { mondo: 'macchina', dom: ['[data-az=migliora]', '[data-scheda=migliora]'] }, scheda: 'migliora' },

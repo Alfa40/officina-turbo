@@ -230,7 +230,7 @@
     "macchine": {
       "smontagomme": {
         "misura": "piccolo",
-        "prezzo": 900,
+        "prezzo": 450,
         "tempo": 4,
         "scala": 1.75,
         "livello": 1,
@@ -246,7 +246,7 @@
       },
       "equilibratrice": {
         "misura": "piccolo",
-        "prezzo": 1500,
+        "prezzo": 800,
         "tempo": 4,
         "scala": 1.75,
         "livello": 1,
@@ -257,7 +257,7 @@
       },
       "pressa": {
         "misura": "medio",
-        "prezzo": 3500,
+        "prezzo": 6500,
         "tempo": 5,
         "scala": 1.25,
         "livello": 8,
@@ -267,7 +267,7 @@
       },
       "saldatrice": {
         "misura": "medio",
-        "prezzo": 4200,
+        "prezzo": 4500,
         "tempo": 5,
         "scala": 1.15,
         "livello": 6,
@@ -279,7 +279,7 @@
       },
       "verniciatura": {
         "misura": "grande",
-        "prezzo": 9000,
+        "prezzo": 1800,
         "tempo": 6,
         "scala": 1.1,
         "livello": 3,
@@ -292,7 +292,7 @@
       },
       "imballo": {
         "misura": "medio",
-        "prezzo": 12000,
+        "prezzo": 25000,
         "tempo": 3.5,
         "scala": 1.15,
         "livello": 18,
@@ -305,7 +305,7 @@
       },
       "forno": {
         "misura": "medio",
-        "prezzo": 22000,
+        "prezzo": 9000,
         "tempo": 10,
         "scala": 1.15,
         "livello": 10,
@@ -315,7 +315,7 @@
       },
       "tornio": {
         "misura": "medio",
-        "prezzo": 26000,
+        "prezzo": 12000,
         "tempo": 9,
         "scala": 1.15,
         "livello": 12,
@@ -326,7 +326,7 @@
       },
       "gommatrice": {
         "misura": "medio",
-        "prezzo": 40000,
+        "prezzo": 16000,
         "tempo": 8,
         "scala": 1.1,
         "livello": 14,
@@ -336,7 +336,7 @@
       },
       "fonderia": {
         "misura": "medio",
-        "prezzo": 90000,
+        "prezzo": 75000,
         "tempo": 6,
         "scala": 1.1,
         "livello": 42,
@@ -346,7 +346,7 @@
       },
       "rettifica": {
         "misura": "medio",
-        "prezzo": 35000,
+        "prezzo": 28000,
         "tempo": 5,
         "scala": 1.1,
         "livello": 27,
@@ -358,7 +358,7 @@
       },
       "pastiglie": {
         "misura": "medio",
-        "prezzo": 130000,
+        "prezzo": 58000,
         "tempo": 5,
         "scala": 1.1,
         "livello": 37,
@@ -370,7 +370,7 @@
       },
       "cottura": {
         "misura": "medio",
-        "prezzo": 60000,
+        "prezzo": 50000,
         "tempo": 6,
         "scala": 1.1,
         "livello": 35,
@@ -382,7 +382,7 @@
       },
       "montaggio": {
         "misura": "grande",
-        "prezzo": 20000,
+        "prezzo": 24000,
         "tempo": 7,
         "scala": 1.3,
         "livello": 25,
@@ -416,7 +416,7 @@
       },
       "rifilatrice": {
         "misura": "medio",
-        "prezzo": 30000,
+        "prezzo": 3000,
         "tempo": 4,
         "scala": 1.1,
         "livello": 4,
@@ -427,7 +427,7 @@
       },
       "collaudo": {
         "misura": "medio",
-        "prezzo": 15000,
+        "prezzo": 20000,
         "tempo": 4,
         "scala": 1.1,
         "livello": 16,
@@ -438,7 +438,7 @@
       },
       "tornioDisco": {
         "misura": "medio",
-        "prezzo": 70000,
+        "prezzo": 85000,
         "tempo": 6,
         "scala": 1.1,
         "livello": 44,
@@ -450,7 +450,7 @@
       },
       "verniciaDisco": {
         "misura": "medio",
-        "prezzo": 45000,
+        "prezzo": 33000,
         "tempo": 5,
         "scala": 1.1,
         "livello": 29,
@@ -461,7 +461,7 @@
       },
       "miscelatore": {
         "misura": "medio",
-        "prezzo": 100000,
+        "prezzo": 65000,
         "tempo": 5,
         "scala": 1.1,
         "livello": 39,
@@ -471,7 +471,7 @@
       },
       "smussatrice": {
         "misura": "medio",
-        "prezzo": 55000,
+        "prezzo": 44000,
         "tempo": 4,
         "scala": 1.1,
         "livello": 33,
@@ -482,7 +482,7 @@
       },
       "fresaPinza": {
         "misura": "medio",
-        "prezzo": 120000,
+        "prezzo": 95000,
         "tempo": 7,
         "scala": 1.1,
         "livello": 46,
@@ -492,7 +492,7 @@
       },
       "montaggioPinza": {
         "misura": "medio",
-        "prezzo": 40000,
+        "prezzo": 38000,
         "tempo": 6,
         "scala": 1.1,
         "livello": 31,
@@ -504,7 +504,7 @@
       },
       "collaudoFreni": {
         "misura": "medio",
-        "prezzo": 200000,
+        "prezzo": 110000,
         "tempo": 5,
         "scala": 1.1,
         "livello": 50,
@@ -515,7 +515,7 @@
       },
       "imballoFreni": {
         "misura": "medio",
-        "prezzo": 230000,
+        "prezzo": 125000,
         "tempo": 4,
         "scala": 1.1,
         "livello": 53,
@@ -568,8 +568,9 @@
       "entrateMat": 2
     },
     "operaio": {
-      "prezzo": 600,
-      "migliora": 400,
+      "prezzo": 350,
+      "migliora": 250,
+      "crescita": 1.15,
       "passo": 1.3
     },
     "carico": 4,
@@ -1004,7 +1005,7 @@
       "paga": 2.5,
       "massimo": 5,
       "bancale": {
-        "x": -0.55,
+        "x": -0.8,
         "z": 1.45,
         "terra": 0,
         "lato": 0.8,

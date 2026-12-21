@@ -364,7 +364,7 @@ function ogniFotogramma(dt) {
   G.mano.passo(dt, passo?.mano())
   // ombra di contatto: più leggera quando la ruota è alta
   const r = G.ruota.position
-  const sul = Math.abs(r.x) < 0.8 ? Math.max(0, 1 - (r.y - G.m.banco - 0.08) * 4) : 0
+  const sul = Math.abs(r.x) < 0.8 && r.z < BANCALE.z - 0.5 && r.y > G.m.banco - 0.05 ?Math.max(0, 1 - (r.y - G.m.banco - 0.08) * 4) : 0
   G.ombra.position.set(r.x, G.m.banco + 0.002, r.z)
   G.ombra.scale.setScalar(G.p.gomma.parent === G.ruota ? 1 : 0.62)
   G.ombra.material.opacity = sul
@@ -382,6 +382,6 @@ if (ORDINE > 1) bancale = creaBancale()
 if (PRIMO > 0) { G.giro = 0; G.ruota.position.fromArray(G.m.equilibratrice) }
 await vaiAlPasso(ctx.prova ? Math.max(PRIMO, Math.min(ULTIMO, Number(new URLSearchParams(location.search).get('passo')) || 0)) : PRIMO, false) // ?prova&passo=4: per provare un passo da solo
 S.inquadra(passo.vista, true)
-if (ctx.prova) Object.assign(window, { G, vaiAlPasso, mostraFine, passoOra: () => passo, kOra: () => k })
+if (ctx.prova) Object.assign(window, { G, vaiAlPasso, mostraFine, prossimaRuota, passoOra: () => passo, kOra: () => k })
 return { ogni: ogniFotogramma }
 }
