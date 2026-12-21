@@ -21,7 +21,7 @@ import { aspetto } from './aspetti.js'
 import { creaTrasporti } from './trasporti.js'
 import { creaTunnelFreni } from './tunnel-freni.js'
 import { creaTutorial } from './tutorial.js'
-import { creaEsterno, muoviEsterno, mostraSfondo, apriPosti, percorsoCamion, POSTI } from './esterno.js'
+import { creaEsterno, muoviEsterno, mostraSfondo, apriPosti, percorsoCamion, POSTI, SPOSTA } from './esterno.js'
 import { senzaTutorial } from './prova.js'
 
 bloccaTocchiBrowser()
@@ -2811,7 +2811,7 @@ function percorsoMano() {
     if (mira === 'smontagomme' || mira === 'equilibratrice') { const x = lavorano().find((k) => k.nome === mira); return x ? fermo(x.g.position.clone().setY(1.0)) : null }
     if (mira === 'macchina') return mac ? fermo(mac.g.position.clone().setY(1.0)) : null
     if (mira === 'magazzino') return fermo(P3(portaMagazzino(), 1.0))
-    if (mira === 'spiazzo') return fermo(V((M.spiazzo[0] + M.spiazzo[2]) / 2, (M.spiazzo[1] + M.spiazzo[3]) / 2, 0.5))
+    if (mira === 'spiazzo') return fermo(V(POSTI[0], -9.2 - SPOSTA, 0.3)) // il primo posteggio: la piazzola dei camion
     if (mira === 'bacheca') { bacheca3d.gruppo.updateMatrixWorld(true); return fermo(bacheca3d.gruppo.localToWorld(new T.Vector3(0, -0.15, 0.15))) }
   }
   // senza materiali la manina indica il magazzino, dove si ordinano
@@ -3001,6 +3001,7 @@ try {
   tunnelFreni = creaTunnelFreni({ scena: S.scena, V, C, G })
   tunnelFreni.applica()
   volumeFisso(V((M.spiazzo[0] + M.spiazzo[2]) / 2, (M.spiazzo[1] + M.spiazzo[3]) / 2), M.spiazzo[2] - M.spiazzo[0], 0.4, M.spiazzo[3] - M.spiazzo[1], { tipo: 'consegne' })
+  volumeFisso(V(2.3, -8.7 - SPOSTA), 12.4, 0.3, 8.4, { tipo: 'consegne' }) // anche il piazzale dei posteggi dei camion, fuori dal muro, apre le consegne
   mano = creaMano($('#mano'), S)
   S.inquadra(C.vista, true)
   dita()

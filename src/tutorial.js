@@ -16,7 +16,8 @@ export function creaTutorial({ G, C, TX, lavorano, avviso, suona, salva, conti, 
     { id: 'operaio', fatto: () => !!lavorano()[0]?.operaio, mira: { mondo: 'macchina', dom: ['[data-az=assumi]'] }, tocco: ['macchina'], az: ['assumi'], scheda: 'migliora', entra: servono(C.operaio.prezzo) },
     { id: 'ordina', fatto: () => flag().ordine, mira: { mondo: 'magazzino', dom: ['[data-az=ordina]'] }, tocco: ['magazzino'], az: ['ordina'], entra: servono(C.materiali.cerchio.prezzo * C.ordina * 2) },
     { id: 'migliora', fatto: () => flag().migliora, mira: { mondo: 'macchina', dom: ['[data-az=migliora]', '[data-scheda=info] ~ [data-scheda=migliora]'] }, tocco: ['macchina'], az: ['migliora'], scheda: 'migliora', entra: servono(C.operaio.migliora * 2) },
-    { id: 'consegne', fatto: () => flag().consegne, mira: { mondo: 'spiazzo' }, tocco: ['consegne'], az: [] },
+    // fatto solo quando la finestra dei camion è stata guardata e chiusa (se no si chiudeva appena aperta)
+    { id: 'consegne', get testo() { return flag().consegne ? 'consegneVedi' : 'consegne' }, fatto: () => flag().consegne && !document.querySelector('#scheda.si'), mira: { mondo: 'spiazzo', dom: ['#scheda.si .chiudi'] }, tocco: ['consegne'], az: [] },
     // un ordine facile fatto a mano: con i soldi si comprano l'equilibratrice e il suo operaio (chi rifà il tutorial lo salta)
     { id: 'bacheca', fatto: () => (G.tutFatto ? flag().bacheca : flag().ordineAccettato), mira: { mondo: 'bacheca', dom: ['[data-az=accetta]'] }, tocco: ['bacheca'], az: ['accetta'] },
     { id: 'consegnato', fatto: () => G.tutFatto || flag().ordinePagato, mira: { mondo: 'bacheca', dom: ['[data-az=ritiraFine]', '[data-az=continua]'] }, tocco: ['bacheca'], az: ['continua', 'ritiraFine', 'ritiraFineVideo'] },
@@ -133,8 +134,9 @@ export function creaTutorial({ G, C, TX, lavorano, avviso, suona, salva, conti, 
     if (PASSI[G.tut].indietro?.()) { G.tut--; cambiato = true } // annullato l'acquisto: si torna a comprare
     while (attivo() && PASSI[G.tut].fatto()) { G.tut++; cambiato = true }
     if (!attivo()) return finisci()
-    if (cambiato || entrato !== `p${G.tut}`) {
-      entrato = `p${G.tut}`
+    const qui = `p${G.tut}${PASSI[G.tut].testo || ''}`
+    if (cambiato || entrato !== qui) {
+      entrato = qui
       if (cambiato) document.querySelector('#scheda .chiudi')?.click() // la finestra del passo fatto si chiude: il contorno del passo nuovo non finisce su un'altra finestra
       PASSI[G.tut].entra?.()
       suona.tac()
