@@ -1,10 +1,10 @@
 {
-  "name": "Officina Turbo",
-  "short_name": "Officina Turbo",
+  "name": "Auto Line Tycoon",
+  "short_name": "Auto Line Tycoon",
   "start_url": "./",
   "display": "fullscreen",
   "orientation": "portrait",
   "background_color": "#ece8e1",
   "theme_color": "#ece8e1",
-  "icons": [{ "src": "img/icona.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+  "icons": [{ "src": "img/icona-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }, {"src": "img/icona.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }

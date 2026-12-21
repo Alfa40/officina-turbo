@@ -30,6 +30,13 @@ a.carta b { position: absolute; left: 12px; bottom: 12px; background: var(--cart
 #dissolvi.si { opacity: 1; pointer-events: auto }
 #velo svg { width: 96px; height: 96px; animation: rotola 1.5s linear infinite }
 @keyframes rotola { to { transform: rotate(360deg) } }
+#velo h1 { margin: 0; font-size: 30px; font-weight: 800; color: var(--testo); text-align: center }
+#velo .sottotitolo { margin: -14px 0 0; font-size: 15px; font-weight: 700; color: var(--testo); opacity: .7; white-space: nowrap }
+#velo .barra { height: 12px; min-height: 0; padding: 0 }
+/* caricamento del gioco: foto della linea di montaggio, titolo in alto e barra in basso */
+#velo.copertina { background: linear-gradient(rgb(28 20 16 / .75), transparent 22%), url(img/copertina.webp) center / cover, var(--fondo); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; padding-top: calc(5vh + env(safe-area-inset-top)) }
+#velo.copertina h1, #velo.copertina .sottotitolo { margin: 0; color: #fff; opacity: 1; text-shadow: 0 3px 12px rgb(0 0 0 / .7), 0 1px 2px rgb(0 0 0 / .8) }
+#velo.copertina .barra { position: absolute; bottom: calc(3.5vh + env(safe-area-inset-bottom)); width: 220px; background: rgb(0 0 0 / .65) }
 .barra { width: 180px; height: 12px; border-radius: 6px; background: var(--spento); overflow: hidden }
 .barra i { display: block; height: 100%; width: 100%; background: var(--forte); border-radius: 6px; transform-origin: left; transform: scaleX(0); transition: transform .3s }
 #velo p { max-width: 260px; text-align: center }
