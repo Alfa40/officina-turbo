@@ -219,8 +219,8 @@ export function creaScena(tela, op = {}) {
   const prendi = (f, tipo) => fetch(CARTELLA + f).then((x) => { if (!x.ok) throw new Error(f); return x[tipo]() })
   async function caricaZona(avanza = () => {}, aggiungi = true) {
     let fatti = 0
-    const conta = (p) => p.then((v) => { avanza(++fatti / 10); return v })
-    const nomi = ['arredi', 'capannone', 'terreno', 'espansioni']
+    const conta = (p) => p.then((v) => { avanza(++fatti / 12); return v })
+    const nomi = ['arredi', 'capannone', 'terreno', 'espansioni', 'capannone2', 'terreno2'] // 2 = il luogo dei freni (disegnato piu' a est, si rimette al suo posto sotto)
     const [fermi, cose, arredi, aspetti, buf, misure, ...luci] = await Promise.all([
       conta(gltf.loadAsync(`${CARTELLA}zona-fermi.glb`)), conta(gltf.loadAsync(`${CARTELLA}zona-cose.glb`)), conta(gltf.loadAsync(`${CARTELLA}zona-arredi.glb`)),
       conta(gltf.loadAsync(`${CARTELLA}aspetti.glb`)),
@@ -261,6 +261,15 @@ export function creaScena(tela, op = {}) {
       ogniMaglia(o, (x) => { x.castShadow = x.receiveShadow = true })
       pezzi[o.name] = new T.Group().add(o)
     }
+    // arredi del luogo 2 (freni): stesse impronte, forme moderne; nome "luogo2-<arredo>"
+    try {
+      const nuovi = await gltf.loadAsync(`${CARTELLA}zona-arredi2.glb`)
+      applicaColori(nuovi.scene)
+      for (const o of [...nuovi.scene.children]) {
+        ogniMaglia(o, (x) => { x.castShadow = x.receiveShadow = true })
+        pezzi[o.name] = new T.Group().add(o)
+      }
+    } catch { /* senza il file gli arredi restano uguali nei due luoghi */ }
     // macchinari fedeli alla realtà (macchine_vere.py): prendono il posto di quelli semplici con lo stesso nome
     try {
       const vere = await gltf.loadAsync(`${CARTELLA}macchine-vere.glb`)
@@ -278,6 +287,11 @@ export function creaScena(tela, op = {}) {
     }
     if (aggiungi) { scena.environment = env; scena.add(fermi.scene) }
     const exp = Object.fromEntries(misure.espansioni.map((n) => [n, fermi.scene.getObjectByName(n)]))
+    // il luogo 2 e' disegnato luogoDX metri a est per non toccare il luogo 1 (luce cotta separata): qui torna sulle stesse coordinate
+    if (misure.luogoDX) {
+      const del2 = ['capannone2', 'terreno2', ...misure.terreni.filter((t) => t.luogo === 2).flatMap((t) => ['pav-', 'muro-', 'recinto-'].map((p) => p + t.id))]
+      for (const n of del2) { const o = fermi.scene.getObjectByName(n); if (o) { o.position.x -= misure.luogoDX; o.visible = false } } // li mostra il gioco quando si va nel luogo 2
+    }
     return { fermi: fermi.scene, pezzi, misure, exp, env, aspetti: asp }
   }
 

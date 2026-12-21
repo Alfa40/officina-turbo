@@ -144,7 +144,7 @@ export function passoPesi(G) {
     tempo = 0
   }
   return {
-    vista: { guarda: [c.x, c.y + 0.24, c.z + 0.02], largo: 0.86, alto: 1.3, su: 15, lato: 0 },
+    vista: { guarda: [c.x, c.y + 0.35, c.z + 0.02], largo: 0.86, alto: 1.48, su: 15, lato: 0 }, // lo schermo coi grammi sta sotto la barra e sotto il fumetto
     giu(d) {
       if (st === 'gira') {
         // pesi nel vassoio: il più vicino al dito

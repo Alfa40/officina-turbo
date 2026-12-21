@@ -19,8 +19,9 @@ import { creaBacheca } from './bacheca.js'
 import { creaTerreni } from './terreni.js'
 import { aspetto } from './aspetti.js'
 import { creaTrasporti } from './trasporti.js'
+import { creaTunnelFreni } from './tunnel-freni.js'
 import { creaTutorial } from './tutorial.js'
-import { creaEsterno, muoviEsterno, apriPosti, percorsoCamion, POSTI } from './esterno.js'
+import { creaEsterno, muoviEsterno, mostraSfondo, apriPosti, percorsoCamion, POSTI } from './esterno.js'
 import { senzaTutorial } from './prova.js'
 
 bloccaTocchiBrowser()
@@ -30,11 +31,13 @@ const C = N.capannone
 const K = creaCatena(C)
 const V = (x, y, z = 0) => new T.Vector3(x, z, -y) // dal disegno di Blender (y verso il fondo) alla scena
 const lavorano = () => G.macchine.filter((m) => !m.edificio)
-const G = { soldi: C.soldi, gemme: 0, terreni: { nord: false, est: false }, trasporti: {}, archivio: {}, ob: {}, sf: {}, punti: 0, speciali: [], inCorso: 0, prossimoSpeciale: 0, mat: { ...C.scorteIniziali }, magazziniere: false, auto: {}, ordini: [], storia: [], tot: { fatti: 0, venduti: 0, ruote: {}, stelle: {} }, alSecondo: 0, macchine: [], operai: [], pila: [], venduto: 0, furgoni: [], prenotati: 0, consegne: { spazio: 1, velocita: 1, camion: 1, grandi: 1 }, guida: 0, tut: 0, tutN: 0, tutNFatto: false, tutO: 0, tutOFatto: false, bac: { muro: 'nord', t: 0 }, suB: null, sug: null, rifaiMini: false, tutFlag: {}, tutFatto: false, quant: 1, arrivano: 0, su: null, nastroModo: false, disegno: null, scorta: 0 }
+const G = { soldi: C.soldi, gemme: 0, terreni: { nord: false, est: false }, trasporti: {}, archivio: {}, luogo: 1, deposito: {}, ob: {}, sf: {}, punti: 0, speciali: [], inCorso: 0, prossimoSpeciale: 0, mat: { ...C.scorteIniziali }, magazziniere: false, auto: {}, ordini: [], storia: [], tot: { fatti: 0, venduti: 0, ruote: {}, stelle: {} }, alSecondo: 0, macchine: [], operai: [], pila: [], venduto: 0, furgoni: [], prenotati: 0, consegne: { spazio: 1, velocita: 1, camion: 1, grandi: 1, scala: 1 }, guida: 0, tut: 0, tutN: 0, tutNFatto: false, tutO: 0, tutOFatto: false, bac: { muro: 'nord', t: 0 }, suB: null, sug: null, rifaiMini: false, tutFlag: {}, tutFatto: false, quant: 1, arrivano: 0, su: null, nastroModo: false, disegno: null, scorta: 0 }
 let S, Z, mano
 // consegne: ogni voce ha dei livelli (valori e prezzi in dati.json → consegne)
 const CS = C.consegne
 const livCons = (v) => G.consegne[v]
+// i salvataggi di prima avevano 10 livelli di "Più camion": ora un livello è un camion (chi ne aveva tiene i suoi)
+const consegneSalvate = (c) => (!c || c.scala ? c : { ...c, camion: CS.camionPrima[(c.camion || 1) - 1] || 1, scala: 1 })
 // i camion non superano maxCamion (dati.json): 3 nel reparto ruote, di più nei reparti futuri
 const valCons = (v, l = G.consegne[v]) => (v === 'camion' ? Math.min(CS.maxCamion, CS[v].valori[l - 1]) : CS[v].valori[l - 1])
 const capSpiazzo = () => valCons('spazio')
@@ -279,7 +282,7 @@ function areeAperte() {
   const c = M.capannone
   const R = [[c.x0, c.y0, c.x1, c.y1]]
   // ogni lotto comprato apre il suo capannone e il passaggio di 3 m che lo collega al capannone prima (misure di Blender)
-  for (const t of M.terreni) if (G.terreni[t.id]) R.push(t.r, t.passaggio)
+  for (const t of M.terreni) if (G.terreni[t.id] && t.luogo === G.luogo) R.push(t.r, t.passaggio) // i lotti dell'altro luogo non ci sono
   return R
 }
 function preparaGriglia() {
@@ -321,7 +324,7 @@ function occupa() {
     if (m.su || m.arredo) continue
     for (let col = 0; col < m.w; col++) {
       if (col === m.tav.entrata || col === m.tav.entrata2 || col === m.tav.uscita) continue
-      if (m.nome === 'magazzino' && postiPile(m).includes(col)) continue
+      if (eMag(m) && postiPile(m).includes(col)) continue
       const [i, j] = cellaMacchina(m, col, 0)
       if (dentro(i, j)) passa[chiave(i, j)] = 1
     }
@@ -377,14 +380,21 @@ const valida = (m) => {
 }
 let ultimoId = 0
 // edifici che si spostano come i macchinari: capanno del magazzino (cresce) e ufficio (si abbellisce). Stanno in G.macchine con edificio: true
-const ED = { magazzino: null, ufficio: null }
+const ED = { magazzino: null, magazzinoFreni: null, ufficio: null }
+const eMagNome = (n) => n === 'magazzino' || n === 'magazzinoFreni'
+const eMag = (m) => eMagNome(m.nome)
 const modelloEdificio = (nome, livello) => {
   const E = C.edifici[nome]
-  return nome === 'magazzino' ? E.misure[E.livelli[Math.min(livello, E.livelli.length) - 1].misura].modello : E.rifiniture[Math.min(livello, E.rifiniture.length) - 1].modello
+  return eMagNome(nome) ?E.misure[E.livelli[Math.min(livello, E.livelli.length) - 1].misura].modello : E.rifiniture[Math.min(livello, E.rifiniture.length) - 1].modello
+}
+// nel luogo 2 magazzino e ufficio hanno un altro aspetto ("luogo2-<modello>"), stessa impronta
+const pezzoEdificio = (nome, livello) => {
+  const mod = modelloEdificio(nome, livello)
+  return (G.luogo === 2 && Z.pezzi['luogo2-' + mod]) || Z.pezzi[mod]
 }
 const misuraEdificio = (nome, livello) => {
   const E = C.edifici[nome]
-  return nome === 'magazzino' ? E.misure[E.livelli[Math.min(livello, E.livelli.length) - 1].misura] : E.misure[0]
+  return eMagNome(nome) ? E.misure[E.livelli[Math.min(livello, E.livelli.length) - 1].misura] : E.misure[0]
 }
 // arredi spostabili (banco, carrello, fusti...): pezzi a parte, con impronta e posto di partenza scritti da Blender in misure-zona.json
 // Il posto di partenza si può cambiare dall'officina (dati.json → capannone.posti: { nome: [x, y] }).
@@ -398,7 +408,7 @@ function nuovaMacchina(nome, salvata) {
   const ar = arredoDi(nome)
   const k = ed || ar ? { scala: 1, prezzo: 0 } : C.macchine[nome]
   const livello0 = salvata?.livello || 1
-  const corpo = Z.pezzi[ed ? modelloEdificio(nome, livello0) : nome].clone()
+  const corpo = (ed ? pezzoEdificio(nome, livello0) : Z.pezzi[nome]).clone()
   corpo.scale.setScalar(k.scala)
   const perno = new T.Group().add(corpo)
   const g = new T.Group().add(perno)
@@ -422,6 +432,14 @@ function nuovaMacchina(nome, salvata) {
     edificio: !!(ed || ar), arredo: !!ar
   }
   if (ed || ar) ED[nome] = m
+  const nuovo = ar && Z.pezzi['luogo2-' + nome.slice(7)] // l'arredo ha un'altra forma nel luogo 2 (stessa impronta)
+  if (nuovo) {
+    m.corpo2 = nuovo.clone()
+    m.corpo2.scale.setScalar(k.scala)
+    perno.add(m.corpo2)
+    m.corpo.visible = G.luogo !== 2
+    m.corpo2.visible = G.luogo === 2
+  }
   for (const chi of ['entrata', 'uscita']) {
     if (m.tav[chi] == null) continue
     m.tavoli[chi] = Z.pezzi.piano.clone()
@@ -455,7 +473,7 @@ function cambiaModello(m) {
   const [rx, ry] = centroImpronta(m)
   const centro = { x: X0 + (m.ancora[0] + rx + 0.5) * Q, y: Y0 + (m.ancora[1] + ry + 0.5) * Q }
   m.perno.remove(m.corpo)
-  m.corpo = Z.pezzi[modelloEdificio(m.nome, m.livello)].clone()
+  m.corpo = pezzoEdificio(m.nome, m.livello).clone()
   m.perno.add(m.corpo)
   const mis = misuraEdificio(m.nome, m.livello)
   if (mis.w !== m.w || mis.d !== m.d) {
@@ -505,7 +523,7 @@ function aggiornaMacchina(m, subito) {
   if (subito) { m.perno.rotation.y = m.angolo; m.perno.position.y = m.su ? m.alto : 0 }
   if (m.segnale) aggiornaSegnale(m)
   aspetto(m, C, Z.aspetti)
-  if (m.nome === 'magazzino' && pileMat) rifaiMagazzino()
+  if (eMag(m) && pileMat) rifaiMagazzino()
   for (const chi of ['entrata', 'entrata2', 'uscita']) {
     const t = m.tavoli[chi]
     if (!t) continue
@@ -521,7 +539,7 @@ function solleva(m) {
   for (const n of [m.nastro, ...m.nastriIn, ...m.nastriMatIn, ...(m.nastriMat || [])]) if (n) togliNastro(n, true)
   if (m.operaio) fermaOperaio(m.operaio)
   m.su = true
-  if (m.nome === 'magazzino') rifaiMagazzino()
+  if (eMag(m)) rifaiMagazzino()
   G.su = { m, nuovo: false, prima: { ancora: [...m.ancora], giro: m.giro, angolo: m.angolo, tav: { ...m.tav } } }
   occupa()
   mov.vai(0.2, (q) => { m.perno.position.y = m.alto * q })
@@ -609,7 +627,7 @@ function scendi(m) {
   m.su = false
   G.su = null
   occupa()
-  if (m.nome === 'magazzino') rifaiMagazzino()
+  if (eMag(m)) rifaiMagazzino()
   mov.vai(0.4, (q) => { m.perno.position.y = m.alto * (1 - q) }, cade).then(() => suona.metallo())
   if (m.operaio) m.operaio.compiti = [{ stato: 'va', punti: cammino(piano2d(m.operaio.g.position), m.lavoratore) || [P3(m.lavoratore)] }]
   salva()
@@ -827,33 +845,37 @@ function modelloMateriale(k) {
 let pileMat = null
 // colonne della fila davanti al capanno dove stanno le pile (la porta resta libera)
 const postiPile = (m) => Array.from({ length: m.w }, (_, c) => c).filter((c) => c !== m.c && !(m.w % 2 === 0 && c === m.c + 1))
-const livelloMag = () => { const L = C.edifici.magazzino.livelli; return L[Math.min(ED.magazzino.livello, L.length) - 1] }
+// ogni materiale sta nel suo magazzino: quello dei freni (nel centrale dei freni) tiene i materiali dei freni, l'altro tutti gli altri
+const magDi = (k) => (C.materiali[k]?.magazzino === 'freni' ? ED.magazzinoFreni : ED.magazzino)
+const livelloMag = (m = ED.magazzino) => { const L = C.edifici[m.nome].livelli; return L[Math.min(m.livello, L.length) - 1] }
+const scortaDi = (k) => { const m = magDi(k); return m ? livelloMag(m).scorta : 0 }
 // un materiale che un macchinario gia' posato produce da solo (cerchio dalla saldatrice, gomma dalla gommatrice) non si ordina e non si tiene piu' in magazzino
 const prodottoDaMacchina = (k) => { const d = C.materiali[k]?.daMacchina; return !!d && G.macchine.some((m) => m.nome === d && !(G.su && G.su.m === m)) }
 // un materiale si ordina da quando si sblocca il macchinario che lo usa (livello del materiale) finché non posi quello che lo produce
-const tipiMag = () => Object.keys(C.materiali).filter((k) => !prodottoDaMacchina(k))
+const tipiMag = (m) => Object.keys(C.materiali).filter((k) => !prodottoDaMacchina(k) && (!m || magDi(k) === m))
 function rifaiMagazzino() {
   for (const o of pileMat || []) S.scena.remove(o)
   pileMat = []
-  const m = ED.magazzino
-  if (!m || m.su) return
-  const posti = postiPile(m)
-  const tipi = tipiMag().filter((k) => G.mat[k] > 0)
-  tipi.forEach((k, i) => {
-    const col = posti[Math.floor(i / 2)]
-    if (col == null) return
-    const c = puntoMacchina(m, col, 0)
-    const [dx, dy] = ruota(i % 2 ? 0.25 : -0.25, 0, m.giro)
-    const quanti = Math.min(6, Math.ceil((6 * G.mat[k]) / livelloMag().scorta))
-    for (let n = 0; n < quanti; n++) {
-      const o = modelloMateriale(k)
-      o.position.copy(V(c.x + dx, c.y + dy, n * ALTO_MAT[k]))
-      pileMat.push(o)
-    }
-  })
+  for (const m of [ED.magazzino, ED.magazzinoFreni]) {
+    if (!m || m.su) continue
+    const posti = postiPile(m)
+    const tipi = tipiMag(m).filter((k) => G.mat[k] > 0)
+    tipi.forEach((k, i) => {
+      const col = posti[Math.floor(i / 2)]
+      if (col == null) return
+      const c = puntoMacchina(m, col, 0)
+      const [dx, dy] = ruota(i % 2 ? 0.25 : -0.25, 0, m.giro)
+      const quanti = Math.min(6, Math.ceil((6 * G.mat[k]) / livelloMag(m).scorta))
+      for (let n = 0; n < quanti; n++) {
+        const o = modelloMateriale(k)
+        o.position.copy(V(c.x + dx, c.y + dy, n * ALTO_MAT[k]))
+        pileMat.push(o)
+      }
+    })
+  }
 }
-const vicinoAlMagazzino = () => ED.magazzino.lavoratore
-const portaMagazzino = () => puntoMacchina(ED.magazzino, ED.magazzino.c, 1)
+const vicinoAlMagazzino = (k) => (magDi(k) || ED.magazzino).lavoratore
+const portaMagazzino = (k) => { const m = magDi(k) || ED.magazzino; return puntoMacchina(m, m.c, 1) }
 // segnale a terra davanti al macchinario fermo (motivo nella sua scheda e in un avviso)
 function aggiornaSegnale(m) {
   if (!m.segnale) {
@@ -1285,7 +1307,7 @@ function muoviNastri(dt) {
       let k = null
       for (let t = 0; t < serve.length && !k; t++) {
         const x = serve[((n.giro || 0) + t) % serve.length]
-        if ((n.a.mat[x] || 0) + sul.filter((y) => y.p.k === x).length < C.nastro.scortaMacchina && G.mat[x] > 0) { k = x; n.giro = (n.giro || 0) + t + 1 }
+        if (magDi(x) === n.da && (n.a.mat[x] || 0) + sul.filter((y) => y.p.k === x).length < C.nastro.scortaMacchina && G.mat[x] > 0) { k = x; n.giro = (n.giro || 0) + t + 1 }
       }
       if (k && !n.da.su && (!ultimo || ultimo.s >= D)) {
         G.mat[k]--
@@ -1411,7 +1433,7 @@ function aggiornaSegni() {
         } else if (D?.padre) {
           if (vicinoA4([i, j], D.padre.celle[D.k])) lista.push([[i, j], 'parte'])
         } else {
-          const ms = D ? [D.m] : [...lavorano(), ED.magazzino].filter((m) => !m.su)
+          const ms = D ? [D.m] : [...lavorano(), ED.magazzino, ED.magazzinoFreni].filter((m) => m && !m.su)
           if (ms.some((m) => attaccoDa(m, i, j) != null)) lista.push([[i, j], 'parte'])
         }
       }
@@ -1471,14 +1493,14 @@ function assumiMagazziniere() {
 }
 // regola di un materiale: acceso, sotto quanti pezzi riordina, quanti ne ordina (i numeri di partenza sono una parte della scorta massima)
 function autoRegola(k) {
-  const max = livelloMag().scorta
+  const max = scortaDi(k)
   const a = G.auto[k] || {}
   const R = C.riordino
   return { on: !!a.on, sotto: Math.min(max, a.sotto ?? Math.max(1, Math.round(max * R.sotto))), quanto: Math.min(max, a.quanto ?? Math.max(1, Math.round(max * R.quanto))) }
 }
 function autoCambia(k, campo, verso) {
   const a = { ...autoRegola(k) }
-  const max = livelloMag().scorta
+  const max = scortaDi(k)
   const passo = Math.max(1, Math.round(max * C.riordino.passo))
   if (campo === 'on') a.on = !a.on
   else a[campo] = Math.max(1, Math.min(max, a[campo] + verso * passo))
@@ -1489,9 +1511,9 @@ const inArrivoDi = (k) => G.ordini.filter((o) => o.k === k).reduce((n, o) => n +
 // ogni secondo: sotto la soglia ordina la quantità scelta, al prezzo normale; senza monete o con il magazzino pieno aspetta in silenzio
 function riordina() {
   if (!G.magazziniere || !caricato || G.guida < 3 || tut?.attivo()) return
-  const max = livelloMag().scorta
   for (const k of tipiMag()) {
-    if (!sbloccato(C.materiali[k].livello)) continue
+    if (!sbloccato(C.materiali[k].livello) || !magDi(k)) continue
+    const max = scortaDi(k)
     const a = autoRegola(k)
     const ho = (G.mat[k] || 0) + inArrivoDi(k)
     if (!a.on || ho >= a.sotto) continue
@@ -1594,13 +1616,13 @@ function decidi(o) {
       return [{ stato: 'aspetta', durata: 0.5 }]
     }
     if (!(G.mat[manca] > 0)) { segnala(m, 'senza'); return [{ stato: 'aspetta', durata: 1 }] }
-    const lascia = vicinoAlMagazzino()
+    const lascia = vicinoAlMagazzino(manca)
     const andata = cammino(m.lavoratore, lascia)
     const ritorno = andata && cammino(lascia, m.lavoratore)
     if (!andata || !ritorno) return stradaChiusa()
     return [
       { stato: 'va', punti: andata },
-      { stato: 'prende', verso: portaMagazzino(), fatto() {
+      { stato: 'prende', verso: portaMagazzino(manca), fatto() {
         const n = Math.min(C.porta, G.mat[manca] || 0)
         if (!n) return
         G.mat[manca] -= n
@@ -1663,28 +1685,31 @@ function controllaArchivio() {
     if (mie.every((m) => m && m.livello >= C.livelloMassimoMacchina)) archivia(id, mie)
   }
 }
-function archivia(id, mie) {
-  for (const m of mie) {
-    for (const n of nastri.filter((x) => x.da === m || x.a === m)) togliNastro(n, true)
-    for (const x of [...m.entrata, ...m.uscita]) S.scena.remove(x.o)
-    if (m.operaio) {
-      const o = m.operaio
-      if (o.porta) o.g.remove(o.porta.o)
-      S.scena.remove(o.g)
-      G.operai.splice(G.operai.indexOf(o), 1)
-      for (let k = tocchi.length - 1; k >= 0; k--) if (tocchi[k].userData.o === o) tocchi.splice(k, 1)
-    }
-    S.scena.remove(m.g)
-    for (const t of Object.values(m.tavoli)) S.scena.remove(t)
-    for (let k = tocchi.length - 1; k >= 0; k--) if (tocchi[k].userData.m === m) tocchi.splice(k, 1)
-    G.macchine.splice(G.macchine.indexOf(m), 1)
+// toglie un macchinario dalla scena e dal gioco (rulli, pezzi, operaio, tavolini, aree da toccare)
+function rimuoviMacchina(m) {
+  for (const n of nastri.filter((x) => x.da === m || x.a === m)) togliNastro(n, true)
+  for (const x of [...m.entrata, ...m.uscita]) S.scena.remove(x.o)
+  if (m.operaio) {
+    const o = m.operaio
+    if (o.porta) o.g.remove(o.porta.o)
+    S.scena.remove(o.g)
+    G.operai.splice(G.operai.indexOf(o), 1)
+    for (let k = tocchi.length - 1; k >= 0; k--) if (tocchi[k].userData.o === o) tocchi.splice(k, 1)
   }
+  S.scena.remove(m.g)
+  for (const t of Object.values(m.tavoli)) S.scena.remove(t)
+  for (let k = tocchi.length - 1; k >= 0; k--) if (tocchi[k].userData.m === m) tocchi.splice(k, 1)
+  G.macchine.splice(G.macchine.indexOf(m), 1)
+}
+function archivia(id, mie) {
+  for (const m of mie) rimuoviMacchina(m)
   G.archivio[id] = true
   occupa()
   aggiornaSegni()
   rifaiMagazzino()
   avviso(TX.archivio.fatto)
   salva()
+  if (Object.entries(C.reparti).some(([k, r]) => r.luogo !== G.luogo && !G.archivio[k])) setTimeout(() => SC?.luoghi(true), 1600) // finito il reparto: si offre il luogo nuovo
 }
 // ---------- lavoro a mano: si entra nel macchinario e si lavora col dito (pagina a parte), poi si torna col pezzo ----------
 const haMateriale = (m, x, perOrd) => (m.mat[x] || 0) + (G.mat[x] || 0) + (perOrd ? ordineInCorso()?.riserva?.[x] || 0 : 0) > 0
@@ -2144,7 +2169,7 @@ function tocca(x, y) {
   if (tut && !tut.puoTocco(d)) return
   suona.tac()
   if (d.tipo === 'macchina' && d.m.arredo) return
-  if (d.tipo === 'macchina') (d.m.nome === 'ufficio' ? SC.ufficio() : d.m.nome === 'magazzino' ? SC.magazzino() : SC.macchina(d.m, tut?.scheda(d.m)))
+  if (d.tipo === 'macchina') (d.m.nome === 'ufficio' ? SC.ufficio() : eMag(d.m) ? SC.magazzino('scorte', d.m.nome) : SC.macchina(d.m, tut?.scheda(d.m)))
   else if (d.tipo === 'nastro') schedaNastro(d.n)
   else if (d.tipo === 'operaio') SC.macchina(d.o.m, 'migliora')
   else if (d.tipo === 'bacheca') { bacheca3d?.tocca(); SC.bacheca(); tut?.segna('bacheca'); tut?.segna('ordiniBacheca') }
@@ -2177,21 +2202,29 @@ function partenzaSotto(x, y) {
     if (m.celle.some(([a, b]) => a === i && b === j)) return { m }
     if (dentro(i, j) && occ[chiave(i, j)] === 0 && attacco(m, i, j, 'uscita') != null) return { m, cella: [i, j] }
   }
-  const g = ED.magazzino
-  if (g && !g.su) {
+  for (const g of [ED.magazzino, ED.magazzinoFreni]) {
+    if (!g || g.su) continue
     if (g.celle.some(([a, b]) => a === i && b === j)) return { m: g }
     if (dentro(i, j) && occ[chiave(i, j)] === 0 && attaccoLibero(g, i, j) != null) return { m: g, cella: [i, j] }
   }
   return null
 }
 function macchinaSotto(x, y) {
-  const h = raggio(x, y).intersectObjects(tocchi).find((k) => k.object.userData.tipo === 'macchina' && !(G.nastroModo && k.object.userData.m.edificio && k.object.userData.m.nome !== 'magazzino'))
+  const h = raggio(x, y).intersectObjects(tocchi).find((k) => k.object.userData.tipo === 'macchina' && !(G.nastroModo && k.object.userData.m.edificio && !eMag(k.object.userData.m)))
   return h ? h.object.userData.m : null
 }
 const sulPavimento = (x, y) => { const v = S.sulPiano(x, y, 'y', 0); return v ? piano2d(v) : null }
 
 // ---------- salvataggio sul telefono e guadagno a gioco chiuso ----------
 const pz = (p) => ({ stadio: p.stadio, tipo: p.tipo, inCasa: p.inCasa, stelle: p.stelle, verniciato: p.verniciato, grezzo: p.grezzo, modello: p.modello, aMano: p.aMano, via: p.via })
+// un macchinario come si salva (prima = dove sta davvero: ancora, giro, angolo, tavolini)
+function datiMacchina(m, prima = m) {
+  const uscita = [...m.uscita, ...nastri.filter((n) => n.da === m && !n.mat).flatMap((n) => n.pezzi.map((x) => x.p))]
+  if (m.operaio?.porta && !m.operaio.porta.materiale) uscita.unshift(m.operaio.porta)
+  return { id: m.id, nome: m.nome, ancora: prima.ancora, giro: prima.giro, angolo: prima.angolo, tav: prima.tav, livello: m.livello, fatti: m.fatti,
+    mat: m.mat, modello: m.modello, operaio: m.operaio ? { livello: m.operaio.livello } : null, entrata: m.entrata.map(pz), uscita: uscita.slice(0, C.attesa + 4).map(pz) }
+}
+const datiNastro = (n) => ({ id: n.id, padre: n.padre?.id || 0, fonde: n.fondeIn?.id || 0, k: n.k || 0, da: n.da.id, a: n.a === SPIAZZO ? 0 : n.a.id, celle: n.celle, fine: n.fine, colDa: n.colDa })
 function statoDaSalvare() {
   // soldi al secondo degli ultimi minuti di gioco (per il guadagno a gioco chiuso)
   const ora = Date.now()
@@ -2201,23 +2234,18 @@ function statoDaSalvare() {
     G.alSecondo = G.storia.reduce((a, [, x]) => a + x, 0) / tempo
   }
   const soldi = G.soldi + (G.su?.nuovo ? G.su.prezzo : 0)
-  const macchine = G.macchine.filter((m) => !(G.su?.nuovo && G.su.m === m)).map((m) => {
-    const prima = G.su && !G.su.nuovo && G.su.m === m ? G.su.prima : m
-    const uscita = [...m.uscita, ...nastri.filter((n) => n.da === m && !n.mat).flatMap((n) => n.pezzi.map((x) => x.p))]
-    if (m.operaio?.porta && !m.operaio.porta.materiale) uscita.unshift(m.operaio.porta)
-    return { id: m.id, nome: m.nome, ancora: prima.ancora, giro: prima.giro, angolo: prima.angolo, tav: prima.tav, livello: m.livello, fatti: m.fatti,
-      mat: m.mat, modello: m.modello, operaio: m.operaio ? { livello: m.operaio.livello } : null, entrata: m.entrata.map(pz), uscita: uscita.slice(0, C.attesa + 4).map(pz) }
-  })
+  const macchine = G.macchine.filter((m) => !(G.su?.nuovo && G.su.m === m)).map((m) => datiMacchina(m, G.su && !G.su.nuovo && G.su.m === m ? G.su.prima : m))
   // i materiali sui rulli contano come scorta
   const mat = { ...G.mat }
   for (const n of nastri) if (n.mat) for (const x of n.pezzi) mat[x.p.k] = (mat[x.p.k] || 0) + 1
   return { v: N.versioneSalvataggio, quando: ora, soldi, gemme: G.gemme, terreni: G.terreni, trasporti: G.trasporti, archivio: G.archivio, ob: G.ob, sf: G.sf, punti: G.punti, mat, magazziniere: G.magazziniere, auto: G.auto, ordini: G.ordini, scorta: G.scorta, venduto: G.venduto,
     guida: G.guida, tut: G.tut, tutN: G.tutN, tutNFatto: G.tutNFatto, tutO: G.tutO, tutOFatto: G.tutOFatto, bac: G.bac, sug: G.sug, rifaiMini: G.rifaiMini, tutFlag: G.tutFlag, tutFatto: G.tutFatto, quant: G.quant, alSecondo: G.alSecondo, consegne: G.consegne, tot: G.tot, storia: G.storia, speciali: G.speciali, inCorso: G.inCorso, prossimoSpeciale: G.prossimoSpeciale, pila: G.pila.map(pz), macchine,
-    nastri: G.su && !G.su.nuovo ? [] : nastri.map((n) => ({ id: n.id, padre: n.padre?.id || 0, fonde: n.fondeIn?.id || 0, k: n.k || 0, da: n.da.id, a: n.a === SPIAZZO ? 0 : n.a.id, celle: n.celle, fine: n.fine, colDa: n.colDa })) }
+    luogo: G.luogo, deposito: G.deposito,
+    nastri: G.su && !G.su.nuovo ? [] : nastri.map(datiNastro) }
 }
 function creaEdifici() {
   for (const nome of [...Object.keys(C.edifici), ...Object.keys(Z.misure.arredi || {})]) {
-    if (ED[nome]) continue
+    if (ED[nome] || (nome === 'magazzinoFreni' && !G.terreni.f1)) continue // il magazzino dei freni c'è da quando si compra il centrale dei freni
     nuovaMacchina(nome, { id: ++ultimoId, ancora: [0, 0], giro: 0, angolo: 0, livello: 1, fatti: 0, tav: { entrata: null, uscita: null }, mat: {} })
     const m = ED[nome]
     m.su = true
@@ -2237,9 +2265,56 @@ function prova() {
   const attiva = sessionStorage.getItem('officina-prova') === '1'
   return { metti: attiva ? (q.get('metti') || '').split(',').filter((n) => C.macchine[n]) : [], guarda: q.get('guarda'), liv: attiva ? Math.max(0, Math.min(100, Number(q.get('liv')) || 0)) : 0 }
 }
+// punto del capannone piu lontano da muri e da tutto cio che occupa (il bordo della griglia conta come muro):
+// nella prova il macchinario si mette li, cosi si vede bene ogni lato. Parte dal punto di partenza e sceglie il piu libero.
+function puntoLibero(da) {
+  const dist = new Int16Array(GW * GH).fill(-1)
+  const coda = []
+  for (let j = 0; j < GH; j++) {
+    for (let i = 0; i < GW; i++) {
+      const bordo = i === 0 || j === 0 || i === GW - 1 || j === GH - 1
+      if (bordo || occ[chiave(i, j)] !== 0) { dist[chiave(i, j)] = 0; coda.push([i, j]) }
+    }
+  }
+  for (let k = 0; k < coda.length; k++) {
+    const [i, j] = coda[k]
+    const d = dist[chiave(i, j)]
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = i + a
+      const y = j + b
+      if (x < 0 || y < 0 || x >= GW || y >= GH || dist[chiave(x, y)] >= 0) continue
+      dist[chiave(x, y)] = d + 1
+      coda.push([x, y])
+    }
+  }
+  let meglio = null
+  let mD = -1
+  let mV = 1e9
+  for (let j = 0; j < GH; j++) {
+    for (let i = 0; i < GW; i++) {
+      const d = dist[chiave(i, j)]
+      const p = centroCella(i, j)
+      const lontano = Math.hypot(p.x - da.x, p.y - da.y)
+      if (d > mD || (d === mD && lontano < mV)) { mD = d; mV = lontano; meglio = p }
+    }
+  }
+  return meglio || da
+}
 function mettiPerProva({ metti, guarda, liv }) {
   if (!metti.length) return
-  const v = S.meta.guarda
+  const v0 = S.meta.guarda
+  // terreni prima: servono per sapere dove sta lo spazio libero. Un macchinario di un altro luogo (es. i freni) si prova nel suo luogo
+  const luogoProva = luogoDelReparto(metti[0])
+  const terreniPrima = [...new Set(metti.map((n) => TERRENO_DI[n]).filter(Boolean))].filter((id) => !G.terreni[id])
+  if (terreniPrima.length || luogoProva !== G.luogo) {
+    G.luogo = luogoProva
+    for (const id of terreniPrima) G.terreni[id] = true
+    preparaGriglia()
+    applicaTerreni()
+  }
+  occupa()
+  const lib = puntoLibero({ x: v0.x, y: -v0.z })
+  const v = { x: lib.x, z: -lib.y }
   const passo = 4 // metri tra un macchinario e l'altro: vicini, in fila come una catena
   // nella prova i capannoni dei macchinari scelti sono gia' aperti (terreni regalati)
   const terreniDa = [...new Set(metti.map((n) => TERRENO_DI[n]).filter(Boolean))].filter((id) => !G.terreni[id])
@@ -2279,6 +2354,7 @@ let OB = null
 let bacheca3d = null
 let terreni = null
 let trasporti = null
+let tunnelFreni = null
 let gBacheca = null
 let pannelloBac = null
 // ---------- bacheca: appesa al muro nord o ovest, si sposta tenendola premuta ----------
@@ -2302,15 +2378,17 @@ function vicinoLimite(muro, t) {
   }
   return meglio
 }
+// il muro nord pieno: quello del capannone delle ruote, e dopo aver comprato il centrale dei freni quello piu' a nord (il suo)
+const muroNordY = () => (G.terreni.f1 ? Z.misure.terreni.find((t) => t.id === 'f1').r[3] : Z.misure.capannone.y1)
 function postoBac(b) {
   const c = Z.misure.capannone
-  return b.muro === 'ovest' ? { x: c.x0 + BC.muro, y: b.t, rot: Math.PI / 2, n: [1, 0] } : { x: b.t, y: c.y1 - BC.muro, rot: 0, n: [0, -1] }
+  return b.muro === 'ovest' ? { x: c.x0 + BC.muro, y: b.t, rot: Math.PI / 2, n: [1, 0] } : { x: b.t, y: muroNordY() - BC.muro, rot: 0, n: [0, -1] }
 }
 // la fascia sempre libera davanti alla bacheca: [x0, y0, x1, y1]
 function fasciaBac(b) {
   const c = Z.misure.capannone
   if (b.muro === 'ovest') return [c.x0, b.t - 2.6, c.x0 + BC.fascia, b.t + 2.6]
-  const y1 = c.y1
+  const y1 = muroNordY()
   return [b.t - 2.6, y1 - BC.fascia, b.t + 2.6, y1]
 }
 function mettiBacheca(b = G.bac) {
@@ -2342,7 +2420,7 @@ function sollevaBacheca() {
 function trascinaBacheca(x, y) {
   const c = Z.misure.capannone
   const cand = G.suB.cand
-  const nordY = c.y1 - BC.muro
+  const nordY = muroNordY() - BC.muro
   const cam = S.camera.position
   const dentro = (q, lungo, a, b) => q && q.y > 0 && q.y < c.alto && lungo >= a && lungo <= b
   const hn = S.sulPiano(x, y, 'z', -nordY)
@@ -2380,11 +2458,68 @@ function annullaBacheca() {
 const bachecaSotto = (x, y) => raggio(x, y).intersectObjects(tocchi).find((k) => k.object.userData.tipo !== 'spiazzo')?.object.userData.tipo === 'bacheca'
 // dopo ogni cambio dei terreni: pezzi del capannone, bacheca e righe del pavimento
 function applicaTerreni() {
+  mostraLuogo()
   terreni.applica()
   trasporti?.applica()
+  tunnelFreni?.applica()
   mettiBacheca()
   linee.geometry.dispose()
   linee.geometry = lineeGriglia()
+}
+// ---------- luoghi (16/12/2026): ruote = luogo 1, freni = luogo 2, due posti completamente diversi ----------
+// Il luogo 2 e' disegnato in Blender lontano (luogoDX) e qui si rimette sulle stesse coordinate del luogo 1: magazzino, ufficio, bacheca,
+// griglia e camion funzionano uguale. Si vede un luogo alla volta; i macchinari dell'altro luogo restano da parte (depositi) e tornano come erano.
+function mostraLuogo() {
+  const due = G.luogo === 2
+  for (const [n, v] of [['capannone', !due], ['terreno', !due], ['capannone2', due], ['terreno2', due]]) { const o = Z.fermi.getObjectByName(n); if (o) o.visible = v }
+  mostraSfondo(!due)
+  for (const m of G.macchine) if (m.edificio && !m.arredo) { // magazzino e ufficio: altro aspetto
+    m.perno.remove(m.corpo)
+    m.corpo = pezzoEdificio(m.nome, m.livello).clone()
+    m.perno.add(m.corpo)
+  }
+  for (const m of G.macchine) if (m.corpo2) { m.corpo.visible = !due; m.corpo2.visible = due } // gli arredi cambiano forma
+  if (ED.magazzinoFreni) ED.magazzinoFreni.g.visible = !due // il magazzino dei freni sta solo nel primo luogo
+  rifaiMagazzino()
+}
+const luogoDelReparto = (nome) => Object.values(C.reparti).find((r) => Object.values(r.capannoni).some((c) => c.macchine.includes(nome)))?.luogo || 1
+// il luogo n e' aperto quando tutti i reparti dei luoghi prima sono finiti (archiviati)
+const luogoPronto = (n) => n === 1 || Object.entries(C.reparti).filter(([, r]) => r.luogo < n).every(([k]) => G.archivio[k])
+const luoghiEsistenti = () => [...new Set(Object.values(C.reparti).map((r) => r.luogo))].sort()
+// toglie dal gioco i macchinari del luogo (non il magazzino, l'ufficio e gli arredi) e li mette da parte come si salvano
+function mettiDaParte() {
+  const mie = G.macchine.filter((m) => !m.edificio)
+  const dati = { macchine: mie.map((m) => datiMacchina(m)), nastri: nastri.map(datiNastro) }
+  const scorta = G.scorta // i rulli tolti tornano in scorta, ma restano usati dal luogo da parte
+  for (const m of mie) rimuoviMacchina(m)
+  G.scorta = scorta
+  return dati
+}
+function dissolvi(fatto) {
+  const v = $('#dissolvi')
+  v.classList.add('si')
+  setTimeout(() => { fatto(); setTimeout(() => v.classList.remove('si'), 150) }, 380)
+}
+function vaiAlLuogo(n) {
+  if (n === G.luogo || !luogoPronto(n) || G.su || G.suB || G.disegno || G.nastroModo) return false
+  dissolvi(() => {
+    G.deposito[G.luogo] = mettiDaParte()
+    G.luogo = n
+    const dep = G.deposito[n]
+    delete G.deposito[n]
+    preparaGriglia()
+    occupa()
+    applicaTerreni()
+    if (dep) ricostruisciNastri(dep.nastri, ricostruisciMacchine(dep.macchine))
+    occupa()
+    aggiornaSegni()
+    rifaiMagazzino()
+    terreni.aggiorna()
+    conti(true)
+    S.inquadra(C.vista, true)
+    salva()
+  })
+  return true
 }
 // carrello (primo livello) e poi tunnel a nastri (secondo) in un passaggio tra capannoni: chi ci passa va piu' in fretta
 function compraTrasporto(id) {
@@ -2399,13 +2534,45 @@ function compraTrasporto(id) {
   salva()
   return true
 }
+// tunnel dei freni: si compra dopo l'ala controllo; porta da solo i freni finiti alla piazzola
+function compraTunnelFreni() {
+  const k = C.tunnelFreni
+  if (G.trasporti.tunnelFreni || !G.terreni.f3 || !paga(k.prezzo)) return false
+  G.trasporti.tunnelFreni = 1
+  tunnelFreni.applica()
+  conti(true)
+  suona.bene()
+  salva()
+  return true
+}
+// ogni "ogni" secondi un freno finito sale sul tunnel e arriva sul bancale dei camion (se c'è posto)
+function portaFreni() {
+  if (!tunnelFreni?.attivo() || !caricato) return
+  for (const m of G.macchine) {
+    if (m.su || m.edificio || C.macchine[m.nome]?.esce !== 'freno' || !m.uscita.length || !haPosto(SPIAZZO)) continue
+    const p = m.uscita.shift()
+    rifaiPila(m)
+    prenota(SPIAZZO)
+    S.scena.add(p.o)
+    const da = tunnelFreni.inizio.clone()
+    const a = tunnelFreni.fine.clone()
+    p.o.position.copy(da)
+    mov.vai(C.tunnelFreni.durata, (q) => { p.o.position.lerpVectors(da, a, q) }).then(() => {
+      S.scena.remove(p.o)
+      disdici(SPIAZZO)
+      alBancale(p, m)
+    })
+    return
+  }
+}
 function compraTerreno(id) {
   const t = C.terreno[id]
-  if (G.terreni[id] || !sbloccato(t.livello) || G.soldi < t.prezzo || (t.richiede && !G.archivio[t.richiede])) return false
+  if (G.terreni[id] || !sbloccato(t.livello) || G.soldi < t.prezzo || (t.richiede && !G.archivio[t.richiede]) || (t.dopo && !G.terreni[t.dopo])) return false
   G.soldi -= t.prezzo
   G.terreni[id] = true
-  preparaGriglia()
+  preparaGriglia() // (la bacheca sul muro nord sale con lui sul muro pieno del centrale dei freni: `muroNordY`)
   occupa()
+  if (id === 'f1') { creaEdifici(); rifaiMagazzino() }
   applicaTerreni()
   aggiornaSegni()
   conti(true)
@@ -2416,14 +2583,10 @@ function compraTerreno(id) {
 }
 let caricato = false
 function salva() { if (caricato) scrivi(statoDaSalvare()) }
-function ripristina(st) {
-  G.terreni = Object.fromEntries(Z.misure.terreni.map((t) => [t.id, !!st.terreni?.[t.id]]))
-  preparaGriglia()
-  applicaTerreni()
-  Object.assign(G, { soldi: st.soldi, gemme: st.gemme || 0, archivio: st.archivio || {}, trasporti: st.trasporti || {}, ob: st.ob || {}, sf: st.sf || {}, punti: st.punti || 0, mat: st.mat || {}, ordini: st.ordini || [], scorta: st.scorta || 0, venduto: st.venduto || 0,
-    guida: st.guida ?? 0, tut: st.tut ?? ((st.guida ?? 0) >= 3 ? 99 : 0), tutN: st.tutN || 0, rifaiMini: !!st.rifaiMini, tutNFatto: st.tutNFatto ?? !!st.nastri?.length, tutO: st.tutO || 0, tutOFatto: st.tutOFatto ?? !!(st.speciali?.length || st.prossimoSpeciale), sug: st.sug || null, bac: st.bac || { muro: 'nord', t: 0 }, tutFlag: st.tutFlag || {}, tutFatto: st.tutFatto ?? (st.guida ?? 0) >= 3, quant: [1, 10, 100].includes(st.quant) ? st.quant : 1, alSecondo: st.alSecondo || 0, consegne: { ...G.consegne, ...(st.consegne || {}) }, tot: st.tot || G.tot, storia: st.storia || [], speciali: st.speciali || (st.speciale ? [{ ...st.speciale, id: 1, accettato: false, incasso: 0 }] : []), inCorso: st.inCorso || 0, prossimoSpeciale: st.prossimoSpeciale || 0 })
+// rifa' i macchinari da come erano salvati (dal salvataggio o dal deposito di un luogo); ritorna id salvato → macchinario
+function ricostruisciMacchine(lista) {
   const perId = new Map()
-  for (const d of st.macchine || []) {
+  for (const d of lista) {
     if (!C.macchine[d.nome] && !C.edifici[d.nome] && !arredoDi(d.nome)) continue
     const m = nuovaMacchina(d.nome, d)
     perId.set(d.id, m)
@@ -2436,12 +2599,12 @@ function ripristina(st) {
       m.operaio.livello = d.operaio.livello
     }
   }
-  creaEdifici()
-  G.magazziniere = !!st.magazziniere
-  G.auto = st.auto || {}
-  if (G.magazziniere) mettiMagazziniere()
+  return perId
+}
+function ricostruisciNastri(lista, perMacchine) {
+  const perId = new Map([...G.macchine.map((m) => [m.id, m]), ...perMacchine]) // c'e' anche il magazzino, che sta in tutti i luoghi
   const nuovi = new Map() // nastri salvati (id vecchio) → nastri rifatti, per i rami
-  for (const n of st.nastri || []) {
+  for (const n of lista) {
     const da = perId.get(n.da)
     const a = n.a ? perId.get(n.a) : SPIAZZO
     if (!da || !a) { G.scorta += n.celle.length; continue }
@@ -2453,10 +2616,26 @@ function ripristina(st) {
     const fatto = creaNastro(da, b ? { d: b.a, fonde: b, kf } : a === SPIAZZO ? { d: SPIAZZO, cella: n.fine.cella } : { d: a, col: n.fine.col }, n.celle, true, n.colDa, padre, n.k || 0)
     if (n.id) nuovi.set(n.id, fatto)
   }
+}
+function ripristina(st) {
+  G.luogo = st.luogo === 2 ? 2 : 1
+  G.deposito = st.deposito || {}
+  G.terreni = Object.fromEntries(Z.misure.terreni.map((t) => [t.id, !!st.terreni?.[t.id]]))
+  preparaGriglia()
+  applicaTerreni()
+  Object.assign(G, { soldi: st.soldi, gemme: st.gemme || 0, archivio: st.archivio || {}, trasporti: st.trasporti || {}, ob: st.ob || {}, sf: st.sf || {}, punti: st.punti || 0, mat: st.mat || {}, ordini: st.ordini || [], scorta: st.scorta || 0, venduto: st.venduto || 0,
+    guida: st.guida ?? 0, tut: st.tut ?? ((st.guida ?? 0) >= 3 ? 99 : 0), tutN: st.tutN || 0, rifaiMini: !!st.rifaiMini, tutNFatto: st.tutNFatto ?? !!st.nastri?.length, tutO: st.tutO || 0, tutOFatto: st.tutOFatto ?? !!(st.speciali?.length || st.prossimoSpeciale), sug: st.sug || null, bac: st.bac || { muro: 'nord', t: 0 }, tutFlag: st.tutFlag || {}, tutFatto: st.tutFatto ?? (st.guida ?? 0) >= 3, quant: [1, 10, 100].includes(st.quant) ? st.quant : 1, alSecondo: st.alSecondo || 0, consegne: { ...G.consegne, ...(consegneSalvate(st.consegne) || {}) }, tot: st.tot || G.tot, storia: st.storia || [], speciali: st.speciali || (st.speciale ? [{ ...st.speciale, id: 1, accettato: false, incasso: 0 }] : []), inCorso: st.inCorso || 0, prossimoSpeciale: st.prossimoSpeciale || 0 })
+  const perId = ricostruisciMacchine(st.macchine || [])
+  creaEdifici()
+  G.magazziniere = !!st.magazziniere
+  G.auto = st.auto || {}
+  if (G.magazziniere) mettiMagazziniere()
+  ricostruisciNastri(st.nastri || [], perId)
   for (const p of st.pila || []) { const x = { ...p }; x.o = modelloPezzo(x); x.o.position.copy(PILA_BANCALE(G.pila.length)); G.pila.push(x) }
   rifaiMagazzino()
   occupa()
   trasporti?.applica()
+  tunnelFreni?.applica()
   // a gioco chiuso si guadagna una parte di quello che si faceva giocando
   const via = Math.max(0, (Date.now() - st.quando) / 1000)
   const extra = Math.floor(G.alSecondo * via * C.offline.parte + renditaArchivio() * via)
@@ -2630,6 +2809,7 @@ function ogniFotogramma(dt) {
   bacheca3d?.anima(dt, tempo)
   terreni?.anima(S.camera)
   trasporti?.anima(dt)
+  tunnelFreni?.anima(dt)
   muoviFurgone(dt)
   apriPosti(valCons('camion'))
   muoviEsterno(dt)
@@ -2682,6 +2862,8 @@ try {
   terreni = creaTerreni({ scena: S.scena, V, Z, C, G, TX, corto, livello: livelloOra, volumeFisso, tocchi })
   trasporti = creaTrasporti({ scena: S.scena, V, Z, C, G, volumeFisso, tocchi })
   trasporti.applica()
+  tunnelFreni = creaTunnelFreni({ scena: S.scena, V, C, G })
+  tunnelFreni.applica()
   volumeFisso(V((M.spiazzo[0] + M.spiazzo[2]) / 2, (M.spiazzo[1] + M.spiazzo[3]) / 2), M.spiazzo[2] - M.spiazzo[0], 0.4, M.spiazzo[3] - M.spiazzo[1], { tipo: 'consegne' })
   mano = creaMano($('#mano'), S)
   S.inquadra(C.vista, true)
@@ -2716,7 +2898,7 @@ try {
   OB = creaObiettivi({ C, G, livello: livelloOra, lavorano })
   tut = creaTutorial({ G, C, TX, lavorano, avviso, suona, salva, conti, livello: livelloOra })
   SC = creaSchermate({ segna: (k) => tut?.segna(k), tutAttivo: () => !!tut?.attivo(), tutRiavvia: () => tut.riavvia(), suoniAccesi, cambiaSuoni, vibraAccesa, cambiaVibra, azzera, C, K, G, TX, FIN, OB, mostraPremio, compra, conti, aggiornaBacheca, moneta: MONETA, corto, tasto, puoiAMano, entraAMano, sbloccato, paga, salva, assumi, modoNastro, solleva, aggiornaSegni, ED,
-    assumiMagazziniere, autoRegola, autoCambia, livelloMag, tipiMag, cambiaModello, compraTerreno, compraTrasporto, suona, accettaOrdine, continuaOrdine, pagaOrdine, valoreSpeciale: (p) => Math.round(K.valore(p) * C.speciali.paga * bonusCamion()), valorePrevisto, stradaOrdine, iconaOrdine, avviso, nuovaMacchina, materialiPer, iconaRuota })
+    assumiMagazziniere, autoRegola, autoCambia, livelloMag, tipiMag, scortaDi, cambiaModello, compraTerreno, compraTrasporto, compraTunnelFreni, vaiAlLuogo, luogoPronto, luoghi: luoghiEsistenti, suona, accettaOrdine, continuaOrdine, pagaOrdine, valoreSpeciale: (p) => Math.round(K.valore(p) * C.speciali.paga * bonusCamion()), valorePrevisto, stradaOrdine, iconaOrdine, avviso, nuovaMacchina, materialiPer, iconaRuota })
   caricato = true
   tut.aggiorna()
   tut.mostra()
@@ -2728,6 +2910,7 @@ try {
   segnaSpeciale()
   setInterval(() => { controllaSpeciale(); salva() }, 10000)
   setInterval(riordina, 1000)
+  setInterval(portaFreni, C.tunnelFreni.ogni * 1000)
   setInterval(() => { controllaArchivio(); for (const m of G.macchine) aspetto(m, C, Z.aspetti) }, 3000)
   setInterval(() => { const r = renditaArchivio(); if (r > 0 && !document.hidden) { G.soldi += r; conti(true) } }, 1000)
   setInterval(mostraAiuto, 2000)

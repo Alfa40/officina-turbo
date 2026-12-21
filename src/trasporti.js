@@ -69,13 +69,13 @@ export function creaTrasporti({ scena, V, Z, C, G, volumeFisso, tocchi }) {
     g.position.copy(V(cx, cy, 0))
     scena.add(g)
     const area = volumeFisso(V(cx, cy, 0), x1 - x0, 0.4, y1 - y0, { tipo: 'trasporto', id: t.id })
-    luoghi[t.id] = { id: t.id, r: t.passaggio, g, area, livello: -1, muletto: null, tunnel: null, t: Math.random() * 6 }
+    luoghi[t.id] = { id: t.id, luogo: t.luogo, r: t.passaggio, g, area, livello: -1, muletto: null, tunnel: null, t: Math.random() * 6 }
   }
   const livelloDi = (id) => G.trasporti[id] || 0
   // mostra il pezzo giusto in ogni passaggio aperto; l'area da toccare c'e' solo se il capannone di la' e' comprato
   function applica() {
     for (const l of Object.values(luoghi)) {
-      const aperto = !!G.terreni[l.id]
+      const aperto = !!G.terreni[l.id] && l.luogo === G.luogo // i passaggi dell'altro luogo non ci sono
       l.area.visible = aperto
       for (const m of l.area.children) {
         const k = tocchi.indexOf(m)
@@ -119,7 +119,7 @@ export function creaTrasporti({ scena, V, Z, C, G, volumeFisso, tocchi }) {
   function velocita(p) {
     for (const l of Object.values(luoghi)) {
       const lv = livelloDi(l.id)
-      if (!lv || !G.terreni[l.id]) continue
+      if (!lv || !G.terreni[l.id] || l.luogo !== G.luogo) continue
       const [x0, y0, x1, y1] = l.r
       if (p.x >= x0 - 0.5 && p.x <= x1 + 0.5 && -p.z >= y0 && -p.z <= y1) return C.trasporto[C.trasporto.ordine[lv - 1]].velocita
     }

@@ -49,11 +49,14 @@ export function creaSchermate(X) {
   // macchinario nuovo da comprare (sbloccato e non ancora nel capannone: il primo), altrimenti l'ultimo reparto sbloccato
   const repartoScelto = new Map()
   const nuovo = (k) => X.sbloccato(C.macchine[k].livello) && !lavorano().some((m) => m.nome === k)
+  // l'ufficio mostra solo i reparti del luogo dove si e' (ruote o freni): l'altro e' un altro posto
+  const luogoDi = (k) => Object.values(C.reparti).find((r) => Object.values(r.capannoni).some((c) => c.macchine.includes(k)))?.luogo || 1
+  const qui = () => reparti.filter((r) => luogoDi(r.lista[0]) === G.luogo)
   const repartoAperto = (r) => {
     if (repartoScelto.has(r.finale)) return repartoScelto.get(r.finale)
-    const conNovita = reparti.find((x) => x.lista.some(nuovo)) // solo il primo, così la lista resta corta
+    const conNovita = qui().find((x) => x.lista.some(nuovo)) // solo il primo, così la lista resta corta
     if (conNovita) return r === conNovita
-    return r === reparti.findLast((x) => X.sbloccato(x.livello))
+    return r === qui().findLast((x) => X.sbloccato(x.livello))
   }
   const FRECCIA_GIU = S('<path d="M6 9l6 6 6-6"/>')
 
@@ -141,15 +144,15 @@ export function creaSchermate(X) {
   }
 
   // ---------- magazzino: Scorte, Migliora ----------
-  function magazzino(scheda) {
+  function magazzino(scheda, nome = 'magazzino') {
     X.segna?.('magazzino')
-    const m = X.ED.magazzino
-    const L = C.edifici.magazzino.livelli
+    const m = X.ED[nome] || X.ED.magazzino
+    const L = C.edifici[m.nome].livelli
     const inArrivo = (k) => G.ordini.filter((o) => o.k === k).reduce((a, o) => a + o.n, 0)
-    const max = () => X.livelloMag().scorta
+    const max = () => X.livelloMag(m).scorta
     const rullo = () => (X.sbloccato(C.nastro.livello) ? riga(imm('img/macchina-rulli.webp'), TX.rulloMat, `${X.corto(C.nastro.pezzo)} ${TX.aPezzo}`, X.tasto('disegna', TX.disegna)) : '')
     const quanti = () => (X.tutAttivo() ? C.ordina : G.quant)
-    const scorte = () => (X.tutAttivo() ? '' : riga('', TX.quant.titolo, '', `<button class="tasto forte" data-az="quant">x${G.quant}</button>`)) + X.tipiMag().filter((k) => X.sbloccato(C.materiali[k].livello)).map((k) => {
+    const scorte = () => (X.tutAttivo() ? '' : riga('', TX.quant.titolo, '', `<button class="tasto forte" data-az="quant">x${G.quant}</button>`)) + X.tipiMag(m).filter((k) => X.sbloccato(C.materiali[k].livello)).map((k) => {
       const n = G.mat[k] || 0
       const q = quanti()
       const prezzo = C.materiali[k].prezzo * q
@@ -162,7 +165,7 @@ export function creaSchermate(X) {
       if (m.livello >= L.length) return `${t}<div class="stato"><i></i>${TX.ui.massimo}</div>`
       const p = L[m.livello]
       const nuovo = p.tipi[0]
-      const cresce = p.misura !== X.livelloMag().misura
+      const cresce = p.misura !== X.livelloMag(m).misura
       const card = riga(imm(nuovo ? `img/materiale-${nuovo}.webp` : 'img/edificio-capanno.webp'), `${TX.livello} ${m.livello + 1}`,
         `${TX.scorta}: ${max()} → ${p.scorta}${nuovo ? ` · ${TX.sbloccaTipo}: ${TX.materiali[nuovo]}` : ''}${cresce ? ` · ${TX.ingrandisce}` : ''}`, X.tasto('potenzia', TX.potenzia, '', p.prezzo))
       const dopo = []
@@ -174,31 +177,31 @@ export function creaSchermate(X) {
     const auto = () => {
       if (!G.magazziniere) return G.soldi >= R.prezzo ? riga('', TX.magazziniere, '', X.tasto('assumiMag', TX.assumi, '', R.prezzo)) : `<div class="stato attesa"><i></i>${X.moneta}${X.corto(R.prezzo)}</div>`
       const passo = (k, campo, v) => `<span class="coppia" style="display:inline-flex;align-items:center;gap:6px"><button class="tasto" data-az="autoMeno" data-v="${k}:${campo}" aria-label="-">-</button><b>${v}</b><button class="tasto" data-az="autoPiu" data-v="${k}:${campo}" aria-label="+">+</button></span>`
-      return X.tipiMag().filter((k) => X.sbloccato(C.materiali[k].livello)).map((k) => {
+      return X.tipiMag(m).filter((k) => X.sbloccato(C.materiali[k].livello)).map((k) => {
         const a = X.autoRegola(k)
         return `<div class="scheda-riga" style="flex-wrap:wrap">${imm(`img/materiale-${k}.webp`)}<div class="nome"><b>${TX.materiali[k]}</b></div><button class="tasto${a.on ? ' forte' : ''}" data-az="autoOnOff" data-v="${k}">${a.on ? TX.impost.si : TX.impost.no}</button>
           <div class="nome" style="flex-basis:100%;flex-direction:row;align-items:center;gap:8px"><span>${TX.riordino.sotto}</span>${passo(k, 'sotto', a.sotto)}<span>${TX.riordino.ordina}</span>${passo(k, 'quanto', a.quanto)}</div></div>`
       }).join('')
     }
     FIN.apri({
-      chiave: 'magazzino', titolo: TX.edificio.magazzino, scheda,
+      chiave: 'magazzino', titolo: TX.edificio[m.nome], scheda,
       schede: [{ id: 'scorte', nome: TX.scheda.scorte, html: scorte, vivo: true }, { id: 'migliora', nome: TX.scheda.migliora, html: migliora }, ...(X.sbloccato(R.livello) ? [{ id: 'auto', nome: TX.scheda.auto, html: auto }] : [])],
       az: {
-        assumiMag() { if (!X.assumiMagazziniere()) return; magazzino('auto') },
-        autoOnOff(k) { X.autoCambia(k, 'on'); magazzino('auto') },
-        autoMeno(v) { const [k, c] = v.split(':'); X.autoCambia(k, c, -1); magazzino('auto') },
-        autoPiu(v) { const [k, c] = v.split(':'); X.autoCambia(k, c, 1); magazzino('auto') },
-        quant() { G.quant = G.quant === 1 ? 10 : G.quant === 10 ? 100 : 1; X.salva(); magazzino('scorte') },
+        assumiMag() { if (!X.assumiMagazziniere()) return; magazzino('auto', nome) },
+        autoOnOff(k) { X.autoCambia(k, 'on'); magazzino('auto', nome) },
+        autoMeno(v) { const [k, c] = v.split(':'); X.autoCambia(k, c, -1); magazzino('auto', nome) },
+        autoPiu(v) { const [k, c] = v.split(':'); X.autoCambia(k, c, 1); magazzino('auto', nome) },
+        quant() { G.quant = G.quant === 1 ? 10 : G.quant === 10 ? 100 : 1; X.salva(); magazzino('scorte', nome) },
         disegna() { FIN.chiudi(); X.modoNastro(true) },
         potenzia() {
           const p = L[m.livello]
           if (!p || !X.paga(p.prezzo)) return
-          m.livello++; X.cambiaModello(m); X.suona.bene(); X.salva(); magazzino('migliora')
+          m.livello++; X.cambiaModello(m); X.suona.bene(); X.salva(); magazzino('migliora', nome)
         },
         ordina(k) {
           const q = quanti()
           if ((G.mat[k] || 0) + inArrivo(k) + q > max() || !X.paga(C.materiali[k].prezzo * q)) return
-          G.ordini.push({ k, n: q }); X.avviso(`${TX.inArrivo}: ${TX.materiali[k]} ${q}`); X.salva(); X.segna?.('ordine'); magazzino('scorte')
+          G.ordini.push({ k, n: q }); X.avviso(`${TX.inArrivo}: ${TX.materiali[k]} ${q}`); X.salva(); X.segna?.('ordine'); magazzino('scorte', nome)
         }
       }
     })
@@ -238,11 +241,12 @@ export function creaSchermate(X) {
       const l = G.consegne[v]
       if (l >= CS[v].valori.length) return riga('', `${TX.consegne[v]} ${TX.ui.livelloN} ${l}`, TX.ui.massimo)
       return riga('', `${TX.consegne[v]} ${TX.ui.livelloN} ${l}`, `${mostra(v, val(v))} → ${mostra(v, val(v, l + 1))}`, X.tasto('migliora', TX.migliora, v, CS[v].prezzi[l - 1]))
-    }).join('')
+    }).join('') + (G.terreni.f3 && !G.trasporti.tunnelFreni ? riga('', TX.consegne.tunnelFreni, TX.consegne.tunnelFreniInfo, X.tasto('tunnelFreni', TX.migliora, '', C.tunnelFreni.prezzo)) : '')
     FIN.apri({
       chiave: 'consegne', titolo: TX.consegne.titolo, scheda,
       schede: [{ id: 'info', nome: TX.scheda.info, html: info, vivo: true }, { id: 'migliora', nome: TX.scheda.migliora, html: migliora }],
       az: {
+        tunnelFreni() { if (X.compraTunnelFreni()) consegne('migliora') },
         migliora(v) {
           const l = G.consegne[v]
           if (!CS[v] || l >= CS[v].valori.length || !X.paga(CS[v].prezzi[l - 1])) return
@@ -267,7 +271,7 @@ export function creaSchermate(X) {
       }
       if (guida) return rigaMacchina('smontagomme')
       // un riquadro per reparto che si apre e si chiude toccandolo (così la lista non diventa infinita)
-      return nastro + reparti.map((r) => {
+      return nastro + qui().map((r) => {
         const su = repartoAperto(r)
         const sbloccati = r.lista.filter((k) => X.sbloccato(C.macchine[k].livello)).length
         return `<div class="reparto${su ? ' su' : ''}"><button class="reparto-testa" data-az="reparto" data-v="${r.finale}">${imm(`img/macchina-${r.finale}.webp`)}
@@ -362,8 +366,22 @@ export function creaSchermate(X) {
     FIN.apri({
       chiave: 'fabbrica', titolo: TX.edificio.fabbrica || TX.scheda.livello, scheda,
       schede: [{ id: 'livello', nome: TX.scheda.livello, html: livello }, { id: 'numeri', nome: TX.scheda.numeri, html: numeri, vivo: true },
-        { id: 'macchine', nome: TX.scheda.macchine, html: macchine, vivo: true }],
-      az: { apriM(id) { const m = G.macchine.find((x) => x.id === Number(id)); if (m) macchina(m) } }
+        { id: 'macchine', nome: TX.scheda.macchine, html: macchine, vivo: true },
+        ...(haLuoghi() ? [{ id: 'luoghi', nome: TX.luoghi.titolo, html: luoghiHtml, vivo: true }] : [])],
+      az: { apriM(id) { const m = G.macchine.find((x) => x.id === Number(id)); if (m) macchina(m) }, vai(n) { if (X.vaiAlLuogo(Number(n))) FIN.chiudi() } }
+    })
+  }
+  // ---------- luoghi: ruote e freni sono due posti diversi; si cambia da qui (si apre da solo quando finisci le ruote) ----------
+  const haLuoghi = () => X.luoghi().length > 1 && Object.keys(G.archivio).length > 0
+  const luoghiHtml = () => X.luoghi().map((n) => {
+    const stato = G.luogo === n ? `<div class="stato"><i></i>${TX.luoghi.qui}</div>` : X.luogoPronto(n) ? `<button class="tasto forte" data-az="vai" data-v="${n}">${TX.luoghi.vai}</button>` : `<div class="stato attesa"><i></i>${TX.luoghi.chiuso}</div>`
+    return `<div class="scheda-riga"><div class="nome"><b>${TX.luoghi[n]}</b></div>${stato}</div>`
+  }).join('')
+  function luoghi(nuovo) {
+    FIN.apri({
+      chiave: 'luoghi', titolo: nuovo ? TX.luoghi.nuovo : TX.luoghi.titolo,
+      schede: [{ id: 'l', nome: TX.luoghi.titolo, html: luoghiHtml, vivo: true }],
+      az: { vai(n) { if (X.vaiAlLuogo(Number(n))) FIN.chiudi() } }
     })
   }
   // ---------- bacheca (tocco sull'oggetto 3D): Obiettivi e Sfide; gemme: cambio in monete ----------
@@ -444,7 +462,7 @@ export function creaSchermate(X) {
   function terreno(id) {
     const t = C.terreno[id]
     const html = () => {
-      const manca = t.richiede && !G.archivio[t.richiede] // il luogo nuovo si apre quando il reparto di prima e' finito
+      const manca = (t.richiede && !G.archivio[t.richiede]) || (t.dopo && !G.terreni[t.dopo]) // prima si compra l'ala di prima
       const compra = !manca && X.sbloccato(t.livello) && G.soldi >= t.prezzo && !G.terreni[id]
       return `<div class="scheda-riga"><div class="nome"><b class="iconato">${X.moneta} ${X.corto(t.prezzo)}</b><span class="iconato">${ICO.stella} ${t.livello}</span></div>${manca ? `<div class="stato"><i></i>${TX.terreni.prima}</div>` : ''}${compra ?`<button class="tasto forte" data-az="compra">${TX.compra}</button>` : ''}</div>`
     }
@@ -472,5 +490,5 @@ export function creaSchermate(X) {
       az: { compra() { X.compraTrasporto(id) } }
     })
   }
-  return { impostazioni, macchina, magazzino, ufficio, tecnica, fabbrica, consegne, ordineFinito, bacheca, cambio, gemme, terreno, trasporto }
+  return { impostazioni, macchina, magazzino, ufficio, tecnica, fabbrica, consegne, ordineFinito, bacheca, cambio, gemme, terreno, trasporto, luoghi }
 }

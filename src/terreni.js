@@ -39,14 +39,14 @@ export function creaTerreni({ scena, V, Z, C, G, TX, corto, livello, volumeFisso
   }
   for (const t of Z.misure.terreni) {
     const r = t.r
-    const l = { id: t.id, r, ...cartello(r), firma: '' }
+    const l = { id: t.id, r, luogo: t.luogo, ...cartello(r), firma: '' }
     const area = volumeFisso(V((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 0), r[2] - r[0], 0.5, r[3] - r[1], { tipo: 'terreno', id: t.id })
     l.area = area
     lotti[t.id] = l
   }
   function disegna(l) {
     const t = C.terreno[l.id]
-    const manca = !!t.richiede && !G.archivio[t.richiede]
+    const manca = (!!t.richiede && !G.archivio[t.richiede]) || (!!t.dopo && !G.terreni[t.dopo])
     const abilita = livello() >= t.livello && !manca
     const f = `${abilita}${manca}`
     if (f === l.firma) return
@@ -69,14 +69,17 @@ export function creaTerreni({ scena, V, Z, C, G, TX, corto, livello, volumeFisso
   // mostra o sposta i pezzi secondo i terreni comprati (la geometria dei pezzi è già disegnata dove serve)
   // lotto 'nord' = capannone dei Grezzi, lotto 'est' = capannone del Controllo: comprandoli compaiono pavimento e muri, spariscono i recinti
   function applica() {
-    for (const id of Object.keys(lotti)) {
+    // muro nord e finestre del capannone delle ruote: spariscono comprando il centrale dei freni (restano le colonne)
+    if (O['muro-ruote-nord']) O['muro-ruote-nord'].visible = G.luogo === 1 && !G.terreni.f1
+    for (const [id, l] of Object.entries(lotti)) {
       const comprato = !!G.terreni[id]
-      O['pav-' + id].visible = comprato
-      O['muro-' + id].visible = comprato
-      O['recinto-' + id].visible = !comprato
+      const qui = l.luogo === G.luogo // i lotti dell'altro luogo non si vedono
+      O['pav-' + id].visible = qui && comprato
+      O['muro-' + id].visible = qui && comprato
+      O['recinto-' + id].visible = qui && !comprato
     }
     for (const [id, l] of Object.entries(lotti)) {
-      const venduto = G.terreni[id]
+      const venduto = G.terreni[id] || l.luogo !== G.luogo // niente cartello ne' tocco se e' comprato o e' nell'altro luogo
       l.g.visible = !venduto
       l.area.visible = !venduto
       for (const m of l.area.children) {
@@ -90,7 +93,7 @@ export function creaTerreni({ scena, V, Z, C, G, TX, corto, livello, volumeFisso
   // i cartelli guardano chi gioca
   function anima(camera) {
     for (const [id, l] of Object.entries(lotti)) {
-      if (G.terreni[id]) continue
+      if (G.terreni[id] || l.luogo !== G.luogo) continue
       l.g.rotation.y = Math.atan2(camera.position.x - l.g.position.x, camera.position.z - l.g.position.z)
     }
   }

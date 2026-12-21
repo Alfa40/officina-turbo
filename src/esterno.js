@@ -368,6 +368,12 @@ export function creaEsterno(S, zona, aperti) {
   finisciAlberi()
   unisciFermi()
 }
+// luogo 1: si vede lo sfondo (fabbriche, parcheggi...); luogo 2: si vede quello di Blender (terreno2). La piazzola dei camion resta in tutti e due.
+export function mostraSfondo(si) {
+  if (!radice) return
+  sfondo.gruppo.visible = si
+  for (const o of radice.children) if (o.userData.sfondo) o.visible = si
+}
 export function muoviEsterno(dt) {
   tempo += dt
   muoviPosti(dt)
@@ -420,6 +426,7 @@ function unisciFermi() {
   const gruppi = new Map()
   const daTogliere = []
   const vivo = (o) => { for (let p = o; p && p !== radice; p = p.parent) if (p.userData.vivo) return true; return false }
+  const nelloSfondo = (o) => { for (let p = o; p && p !== radice; p = p.parent) if (p === sfondo.gruppo) return true; return false }
   radice.traverse((o) => {
     if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || vivo(o) || !o.visible) return
     const g = o.geometry
@@ -427,8 +434,8 @@ function unisciFermi() {
     const e = new T.Vector3().setFromMatrixPosition(o.matrixWorld)
     if (!(e.x > -12 && e.x < 14 && e.z > 6 && e.z < 17)) o.castShadow = false // solo la piazzola proietta ombre dal vivo: le altre sono gia' nella luce cotta del terreno
     const sv = semplice(o.material) && !g.attributes.color
-    const chiave = [sv ? 'V' + firma(materialeVertici(o.material)) : firma(o.material), sv ? 'col' : '', o.castShadow, o.receiveShadow, Math.floor(e.x / 60), Math.floor(e.z / 60), Object.keys(g.attributes).sort().join(',')].join('#')
-    if (!gruppi.has(chiave)) gruppi.set(chiave, { mat: sv ? materialeVertici(o.material) : o.material, vertici: sv, ombra: o.castShadow, riceve: o.receiveShadow, lista: [] })
+    const chiave = [nelloSfondo(o) ? 'sfondo' : 'piazzola', sv ? 'V' + firma(materialeVertici(o.material)) : firma(o.material), sv ? 'col' : '', o.castShadow, o.receiveShadow, Math.floor(e.x / 60), Math.floor(e.z / 60), Object.keys(g.attributes).sort().join(',')].join('#')
+    if (!gruppi.has(chiave)) gruppi.set(chiave, { mat: sv ? materialeVertici(o.material) : o.material, vertici: sv, ombra: o.castShadow, riceve: o.receiveShadow, sfondo: nelloSfondo(o), lista: [] })
     gruppi.get(chiave).lista.push(o)
     daTogliere.push(o)
   })
@@ -450,6 +457,7 @@ function unisciFermi() {
     const m = new T.Mesh(uno, g.mat)
     m.castShadow = g.ombra
     m.receiveShadow = g.riceve
+    m.userData.sfondo = g.sfondo // i pezzi dello sfondo si nascondono nel luogo 2 (mostraSfondo)
     radice.add(m)
     for (const o of g.lista) o.parent?.remove(o)
   }

@@ -29,7 +29,7 @@ export function creaSfondo(H) {
   // ---------- registro delle aree (x0, y0, x1, y1 nel disegno di Blender) ----------
   const aree = []
   const RISERVE = [
-    ['capannoni e lotti da comprare', -42.5, -4.7, 24.5, 16.1],
+    ['capannoni e lotti da comprare', -42.5, -4.7, 24.5, 33.5],
     ['piazzale dei camion', -6.8, -11.7, 10.6, -4.7],
     ['strada e marciapiedi', -62, -21.4, 100, -11.6]
   ]
@@ -436,7 +436,7 @@ export function creaSfondo(H) {
   prato(-62, 14, -42, 60); prato(-62, -10, -42, 14); prato(-62, -60, -42, -24)
   prato(52, 22, 100, 62); prato(-33, 40.5, 40, 70); prato(40, 52, 52, 70)
   spostato(-34, 0, () => prato(-33, 13.2, -10.2, 16.8))
-  { const gh = mat(0xa8a294, 0.95); piatto(8.6, 12.6, 16.4, 16.1, gh, 0.012); piatto(-8.2, 20.4, 8.4, 23.9, gh, 0.012) } // i terreni da comprare si allungano come il capannone
+  // (le due strisce di ghiaia dei vecchi terreni da comprare sono tolte: ora ci sono le ali dei freni a nord)
   cementoPiatto(-44, -24, -19.4, -42) // parcheggio dipendenti
   cementoPiatto(-19, -52, 18, -45) // retro della fabbrica auto
   spostato(-34, 0, () => cementoPiatto(-33, -9, -9.5, -11.4)) // fronte della fabbrica di componenti
@@ -592,7 +592,7 @@ export function creaSfondo(H) {
     for (const [x, y] of [[62, 8], [66, 8], [70, 8], [62, 14], [66, 14]]) condizionatore(x, y, r.tetto)
   })
   // --- magazzino ricambi (nord) -----------------------------------------------
-  {
+  spostato(0, 18, () => { // spostato a nord: sotto ci sono le ali dei freni (fino a y 32), con 11 m di spazio
     const e = { nome: 'magazzino ricambi', x0: 2, y0: 25.5, x1: 40, y1: 50, h: 9.5, col: 0xc9b7a0 }
     const r = edificio(e)
     shed(2, 25.5, 22, 50, r.tetto, 6.5, 1.8)
@@ -602,7 +602,7 @@ export function creaSfondo(H) {
     for (const y of [31, 37, 43]) portone(e, 'E', y)
     targa(e, 'E', 48, 6, '5')
     camionFermo(42.75, 31, 0); camionFermo(42.75, 43, 0)
-  }
+  })
   // --- verde: viali e prati con alberi ------------------------------------------
   spostato(-34, 0, () => fila(-43.5, -8, -43.5, 38, 7, 1.1)) // lungo la via di servizio, lato ovest
   fila(-42, -43.4, -21, -43.4, 3.6, 1) // dietro il parcheggio dipendenti
@@ -628,5 +628,5 @@ export function creaSfondo(H) {
     elev.g.rotation.y = Math.cos(elev.t * Math.PI * 2) > 0 ? Math.PI : 0
   }
   controllo()
-  return { muovi }
+  return { muovi, gruppo }
 }

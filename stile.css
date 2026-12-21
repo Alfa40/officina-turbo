@@ -83,6 +83,8 @@ a.carta b { position: absolute; left: 12px; bottom: 12px; background: var(--cart
 .conto svg { width: 26px; height: 26px; flex: none }
 .conto b { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap }
 .conto.salta b { animation: salta .35s }
+/* schermi stretti: anche "999,9K" sta dentro il riquadro delle monete */
+@media (max-width: 440px) { .conto { gap: 4px; padding: 0 7px } .conto svg { width: 22px; height: 22px } .conto b { font-size: 17px } }
 .sopra .tondo:last-child { margin-left: auto }
 #velo-scheda { position: fixed; inset: 0; z-index: 9; display: none }
 #velo-scheda.si { display: block }
@@ -224,8 +226,10 @@ button.riga:active { transform: scale(.97) }
 .catena .chip.manca { outline: 2px dashed var(--piano); outline-offset: -4px }
 .catena .chip svg { width: 36px; height: 36px; color: var(--piano) }
 .catena .chip small { font-size: 12px; font-weight: 800; color: var(--piano) }
-.testa-tec .scheda-riga .tasto { min-width: 88px; padding: 0 10px }
-.testa-tec .scheda-riga .nome b { font-size: 16px }
+.testa-tec .scheda-riga { gap: 6px; padding: 8px 8px 8px 10px }
+.testa-tec .scheda-riga img { width: 40px; height: 40px; flex: none }
+.testa-tec .scheda-riga .tasto { min-width: 76px; padding: 0 8px }
+.testa-tec .scheda-riga .nome b { font-size: 15px; overflow-wrap: anywhere }
 
 /* tutorial: striscia in alto con il passo e una frase; contorno sul tasto da toccare */
 #tutorial { position: fixed; z-index: 11; left: 12px; right: 12px; top: calc(68px + env(safe-area-inset-top)); display: none; align-items: center; gap: 12px; background: var(--carta); color: var(--testo);

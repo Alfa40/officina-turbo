@@ -151,7 +151,7 @@ function trascina(o) {
   let preso = false
   return {
     vista: o.vista,
-    mano: () => [og.position.clone(), o.a.clone()],
+    mano: () => [og.position.clone(), o.a.clone().setY(og.position.y)], // il pezzo scorre alla sua altezza: la manina indica dove portare il dito
     giu(p) { const q = sulPiano(p, og.position.y); preso = !!q && q.distanceTo(og.position) < H.trascina.prendi; if (preso) suona.prendi?.(); return preso },
     muovi(p) { if (!preso) return; const q = sulPiano(p, og.position.y); if (q) { og.position.set(q.x, og.position.y, q.z); S.segui(og.position, 0.35) } }, // la camera segue il pezzo
     su() {
@@ -185,7 +185,7 @@ function copri(o) {
   const pieno = () => celle.filter((c) => c.v >= 1).length / celle.length
   return {
     vista: o.vista,
-    mano: () => [o.centro.clone().add(new T.Vector3(-o.r, 0, 0)), o.centro.clone().add(new T.Vector3(o.r, 0, 0))],
+    mano: () => [-o.r, o.r].map((x) => new T.Vector3(o.centro.x + x, o.h, o.centro.z)), // all'altezza del piano dove si passa il dito
     giu(p) { const q = sulPiano(p, o.h); return !!q && Math.hypot(q.x - o.centro.x, q.z - o.centro.z) < o.r * 1.4 },
     muovi(p) {
       const q = sulPiano(p, o.h)
@@ -252,7 +252,7 @@ function passiDi(nome) {
     const premi = stampo.clone().add(new T.Vector3(0, 0.05, 0)) // si tiene premuto sulla lamiera: la pressa scende
     let disco = null
     return [
-      () => trascina({ oggetto: lamiera, a: stampo.clone(), vista: vicino(P(-0.6, -0.05, 0.65), 2.2) }),
+      () => trascina({ oggetto: lamiera, a: stampo.clone(), vista: vicino(P(-0.4, -0.05, 0.65), 2.8) }),
       () => tieni({ dove: premi, vista: vicino(P(0, -0.05, 0.9), 1.9), effetto(v) {
         if (ramPressa) ramPressa.position.y = -H.pressa.corsa * v
         if (!disco) lamiera.scale.y = Math.max(0.3, 1 - Math.max(0, v - 0.25) * 1.4) // la lamiera si schiaccia sotto il pressore

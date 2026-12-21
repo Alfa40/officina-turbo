@@ -142,11 +142,11 @@
       },
       "freni": {
         "moltiplicatore": 0.5,
-        "luogo": 2,
+        "luogo": 1,
         "capannoni": {
-          "montaggio": { "livello": 25, "prezzo": 400000, "terreno": "f1", "macchine": ["montaggio", "rettifica"] },
-          "grezzi": { "livello": 31, "prezzo": 800000, "terreno": "f2", "macchine": ["fonderia", "pastiglie", "cottura"] },
-          "controllo": { "livello": 40, "prezzo": 1500000, "terreno": "f3", "macchine": [] }
+          "montaggio": { "livello": 25, "prezzo": 100000, "terreno": "f1", "macchine": ["montaggio", "rettifica"] },
+          "grezzi": { "livello": 31, "prezzo": 60000, "terreno": "f2", "macchine": ["fonderia", "pastiglie", "cottura"] },
+          "controllo": { "livello": 40, "prezzo": 180000, "terreno": "f3", "macchine": [] }
         }
       }
     },
@@ -375,6 +375,15 @@
       "carrello": { "prezzo": 15000, "velocita": 1.6 },
       "tunnel": { "prezzo": 90000, "velocita": 2.6 }
     },
+    "tunnelFreni": {
+      "prezzo": 250000,
+      "alto": 1.4,
+      "velocita": 2.4,
+      "scatole": 8,
+      "ogni": 2,
+      "durata": 6,
+      "percorso": [[23, 19], [26, 19], [26, -13], [9.5, -13]]
+    },
     "terreno": {
       "est": {
         "prezzo": 60000,
@@ -384,9 +393,9 @@
         "prezzo": 20000,
         "livello": 4
       },
-      "f1": { "prezzo": 400000, "livello": 25, "richiede": "ruote" },
-      "f2": { "prezzo": 800000, "livello": 31, "richiede": "ruote" },
-      "f3": { "prezzo": 1500000, "livello": 40, "richiede": "ruote" }
+      "f1": { "prezzo": 100000, "livello": 25 },
+      "f2": { "prezzo": 60000, "livello": 31, "dopo": "f1" },
+      "f3": { "prezzo": 180000, "livello": 40, "dopo": "f2" }
     },
     "vista": {
       "guarda": [
@@ -479,11 +488,13 @@
       },
       "ghisa": {
         "prezzo": 12,
-        "livello": 35
+        "livello": 35,
+        "magazzino": "freni"
       },
       "ferodo": {
         "prezzo": 10,
-        "livello": 40
+        "livello": 40,
+        "magazzino": "freni"
       },
       "grezzo": {
         "prezzo": 12,
@@ -498,22 +509,26 @@
       "disco": {
         "prezzo": 85,
         "livello": 25,
-        "daMacchina": "rettifica"
+        "daMacchina": "rettifica",
+        "magazzino": "freni"
       },
       "pastiglia": {
         "prezzo": 65,
         "livello": 25,
-        "daMacchina": "cottura"
+        "daMacchina": "cottura",
+        "magazzino": "freni"
       },
       "discoGrezzo": {
         "prezzo": 40,
         "livello": 28,
-        "daMacchina": "fonderia"
+        "daMacchina": "fonderia",
+        "magazzino": "freni"
       },
       "pastCruda": {
         "prezzo": 30,
         "livello": 31,
-        "daMacchina": "pastiglie"
+        "daMacchina": "pastiglie",
+        "magazzino": "freni"
       }
     },
     "ordina": 4,
@@ -851,6 +866,38 @@
           }
         ]
       },
+      "magazzinoFreni": {
+        "posto": [
+          -12.5,
+          28
+        ],
+        "misure": [
+          {
+            "w": 3,
+            "d": 2,
+            "modello": "capanno-1"
+          },
+          {
+            "w": 5,
+            "d": 3,
+            "modello": "capanno-2"
+          },
+          {
+            "w": 7,
+            "d": 3,
+            "modello": "capanno-3"
+          }
+        ],
+        "livelli": [
+          { "prezzo": 0, "scorta": 30, "misura": 0, "tipi": [] },
+          { "prezzo": 3000, "scorta": 45, "misura": 1, "tipi": [] },
+          { "prezzo": 9000, "scorta": 60, "misura": 1, "tipi": [] },
+          { "prezzo": 21000, "scorta": 90, "misura": 2, "tipi": [] },
+          { "prezzo": 45000, "scorta": 120, "misura": 2, "tipi": [] },
+          { "prezzo": 90000, "scorta": 160, "misura": 2, "tipi": [] },
+          { "prezzo": 180000, "scorta": 220, "misura": 2, "tipi": [] }
+        ]
+      },
       "ufficio": {
         "posto": [
           6.5,
@@ -936,28 +983,28 @@
       "camion": {
         "valori": [
           1,
-          1,
-          1,
           2,
-          2,
-          2,
-          2,
-          3,
           3,
           4
         ],
         "prezzi": [
-          1200,
-          1920,
-          3070,
-          4920,
-          7860,
-          12580,
-          20130,
-          32210,
-          51540
+          6200,
+          45500,
+          83700
         ]
       },
+      "camionPrima": [
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        4
+      ],
       "grandi": {
         "valori": [
           4,
