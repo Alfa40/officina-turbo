@@ -684,16 +684,22 @@
       }
     },
     "speciali": {
-      "livello": 2,
-      "ogni": 300,
-      "durata": 1200,
+      "livello": 1,
+      "ogni": 600,
+      "durata": 86400,
       "quanti": [
-        2,
-        4
+        1,
+        5
       ],
-      "stelle": 5,
+      "stelle": [
+        3,
+        5
+      ],
+      "durataMax": 600,
+      "recuperoMassimo": 900,
+      "tempoMano": { "smontagomme": 60, "equilibratrice": 40, "pressa": 20, "saldatrice": 20, "verniciatura": 30, "imballo": 20, "forno": 20, "tornio": 20, "gommatrice": 20, "rifilatrice": 20 },
       "paga": 2.5,
-      "massimo": 3,
+      "massimo": 5,
       "bancale": {
         "x": -0.55,
         "z": 1.45,
@@ -712,6 +718,13 @@
       },
       "extraLavoro": 0.25,
       "tipi": {
+        "montata": {
+          "strada": [
+            "smontagomme"
+          ],
+          "peso": 3,
+          "ruota": true
+        },
         "ruota": {
           "strada": [
             "smontagomme",
@@ -757,11 +770,7 @@
             "imballo"
           ],
           "peso": 2,
-          "ruota": true,
-          "quanti": [
-            2,
-            3
-          ]
+          "ruota": true
         },
         "ruotaVerniciata": {
           "strada": [
@@ -773,11 +782,7 @@
           ],
           "peso": 1,
           "ruota": true,
-          "verniciato": true,
-          "quanti": [
-            2,
-            3
-          ]
+          "verniciato": true
         },
         "completa": {
           "strada": [
@@ -790,11 +795,7 @@
           ],
           "peso": 1,
           "ruota": true,
-          "verniciato": true,
-          "quanti": [
-            1,
-            2
-          ]
+          "verniciato": true
         }
       }
     },

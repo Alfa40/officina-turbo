@@ -27,7 +27,7 @@ export function creaBacheca({ scena, V, bacheca, quanti = 3, scala = 2 }) {
     const f = new T.Mesh(new T.BoxGeometry(larg, alt, 0.012), [foglio, foglio, foglio, foglio, mat, foglio])
     const c = i % col
     const r = Math.floor(i / col)
-    f.position.set((c - 1) * 0.68, quanti <= 3 ? 0.05 : 0.33 - r * 0.68 * (alt / larg) - (r ? 0.04 : 0), 0.01)
+    f.position.set((c - (Math.min(col, quanti - r * col) - 1) / 2) * 0.68, quanti <= 3 ? 0.05 : 0.33 - r * 0.68 * (alt / larg) - (r ? 0.04 : 0), 0.01)
     f.rotation.z = [-0.035, 0.03, -0.02, 0.025, -0.03, 0.02][i % 6]
     f.castShadow = true
     const p = new T.Mesh(new T.SphereGeometry(0.035, 16, 12), puntina)
@@ -70,7 +70,7 @@ export function creaBacheca({ scena, V, bacheca, quanti = 3, scala = 2 }) {
     const raggi = (col) => { g.strokeStyle = col; g.lineWidth = 7; g.lineCap = 'round'; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(80 + Math.cos(i * 1.2566) * 10, 78 + Math.sin(i * 1.2566) * 10); g.lineTo(80 + Math.cos(i * 1.2566) * 44, 78 + Math.sin(i * 1.2566) * 44); g.stroke() } }
     const goccia = () => { g.fillStyle = '#e07a24'; g.beginPath(); g.arc(122, 122, 20, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff0d8'; g.beginPath(); g.arc(122, 125, 8, 0, Math.PI * 2); g.fill() }
     const ruota = () => { c(56, '#34343a'); c(34, '#c4c8cc'); c(9, '#34343a') }
-    if (tipo === 'ruota') ruota()
+    if (tipo === 'ruota' || tipo === 'montata') ruota()
     else if (tipo === 'ruotaVerniciata') { ruota(); goccia() }
     else if (tipo === 'cerchio') { c(56, '#a9aeb4'); buchi('#6b7178'); c(12, '#6b7178') }
     else if (tipo === 'verniciato') { c(56, '#e8a056'); buchi('#b86a28'); c(12, '#b86a28') }

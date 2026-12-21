@@ -31,7 +31,7 @@ const C = N.capannone
 const K = creaCatena(C)
 const V = (x, y, z = 0) => new T.Vector3(x, z, -y) // dal disegno di Blender (y verso il fondo) alla scena
 const lavorano = () => G.macchine.filter((m) => !m.edificio)
-const G = { soldi: C.soldi, gemme: 0, terreni: { nord: false, est: false }, trasporti: {}, archivio: {}, luogo: 1, deposito: {}, ob: {}, sf: {}, punti: 0, speciali: [], inCorso: 0, prossimoSpeciale: 0, mat: { ...C.scorteIniziali }, magazziniere: false, auto: {}, ordini: [], storia: [], tot: { fatti: 0, venduti: 0, ruote: {}, stelle: {} }, alSecondo: 0, macchine: [], operai: [], pila: [], venduto: 0, furgoni: [], prenotati: 0, consegne: { spazio: 1, velocita: 1, camion: 1, grandi: 1, scala: 1 }, guida: 0, tut: 0, tutN: 0, tutNFatto: false, tutO: 0, tutOFatto: false, bac: { muro: 'nord', t: 0 }, suB: null, sug: null, rifaiMini: false, tutFlag: {}, tutFatto: false, quant: 1, arrivano: 0, su: null, nastroModo: false, disegno: null, scorta: 0 }
+const G = { soldi: C.soldi, gemme: 0, terreni: { nord: false, est: false }, trasporti: {}, archivio: {}, luogo: 1, deposito: {}, ob: {}, sf: {}, punti: 0, speciali: [], inCorso: 0, attese: [], mat: { ...C.scorteIniziali }, magazziniere: false, auto: {}, ordini: [], storia: [], tot: { fatti: 0, venduti: 0, ruote: {}, stelle: {} }, alSecondo: 0, macchine: [], operai: [], pila: [], venduto: 0, furgoni: [], prenotati: 0, consegne: { spazio: 1, velocita: 1, camion: 1, grandi: 1, scala: 1 }, guida: 0, tut: 0, tutN: 0, tutNFatto: false, tutO: 0, tutOFatto: false, bac: { muro: 'nord', t: 0 }, suB: null, sug: null, rifaiMini: false, tutFlag: {}, tutFatto: false, quant: 1, arrivano: 0, su: null, nastroModo: false, disegno: null, scorta: 0 }
 let S, Z, mano
 // consegne: ogni voce ha dei livelli (valori e prezzi in dati.json → consegne)
 const CS = C.consegne
@@ -105,7 +105,7 @@ function aggiornaBacheca() {
   const n = G.guida >= 3 ? OB.pronti() : 0
   bacheca3d.aggiorna(G.speciali.map((o) => ({ ...o, lavori: stradaOrdine(o).length })), n)
 }
-// ---------- ordini speciali: sulla bacheca ci sono fino a 3 ordini; se ne accetta uno e il lavoro a mano parte da solo, pezzo dopo pezzo ----------
+// ---------- ordini speciali: sulla bacheca ci sono 5 ordini; se ne accetta uno e il lavoro a mano parte da solo, pezzo dopo pezzo ----------
 const segnaSpeciale = () => $('#livello').classList.toggle('nuovo', G.speciali.some((o) => !o.accettato))
 const ordineInCorso = () => G.speciali.find((o) => o.id === G.inCorso) || null
 // ogni ordine chiede un prodotto finito (tipo) e una strada di macchinari: corti pagano meno, lunghi di più (C.speciali.tipi)
@@ -133,31 +133,65 @@ function fabbisognoOrdine(o) {
 }
 // macchinario della strada dell'ordine (uno per nome, libero)
 const macchinaDi = (nome) => G.macchine.find((x) => x.nome === nome && !x.edificio && !x.su)
+// sempre C.speciali.massimo ordini in bacheca: quelli finiti o scaduti tornano dopo C.speciali.ogni secondi (G.attese), anche a gioco chiuso
 function controllaSpeciale() {
   const O = C.speciali
   const ora = Date.now()
   const prima = G.speciali.length
   G.speciali = G.speciali.filter((o) => o.accettato || ora <= o.scade) // quelli non accettati scadono, quello accettato resta
+  for (let i = G.speciali.length; i < prima; i++) G.attese.push(ora + O.ogni * 1000)
   if (G.speciali.length !== prima) { segnaSpeciale(); aggiornaBacheca() }
-  if (G.speciali.length >= O.massimo || livelloOra() < O.livello) return
-  if (!G.prossimoSpeciale) G.prossimoSpeciale = ora // il primo ordine arriva appena si raggiunge il livello, poi uno ogni O.ogni secondi
-  if (ora < G.prossimoSpeciale) return
-  const modelli = Object.keys(C.ruote).filter((k) => sbloccato(C.ruote[k].livello))
-  // si sceglie a caso tra i prodotti la cui strada è tutta sbloccata dal livello (i lunghi solo se c'è tutta la strada); il primo (col tutorial) è sempre la ruota
-  const possibili = Object.entries(O.tipi).filter(([, t]) => t.strada.every((x) => sbloccato(C.macchine[x].livello)))
-  const soloRuota = !G.tutOFatto ? possibili.filter(([k]) => k === 'ruota') : []
-  const tipi = soloRuota.length ? soloRuota : possibili
-  let sorte = Math.random() * tipi.reduce((a, [, t]) => a + t.peso, 0)
-  const [tipo, t] = tipi.find(([, x]) => (sorte -= x.peso) < 0) || tipi[0]
-  const [da, a] = t.quanti || O.quanti
-  const n = da + Math.floor(Math.random() * (a - da + 1))
-  const id = Math.max(0, ...G.speciali.map((o) => o.id)) + 1
-  G.speciali.push({ id, tipo, modello: t.ruota ? modelli[Math.floor(Math.random() * modelli.length)] : null, n, fatti: 0, stelle: O.stelle, scade: ora + O.durata * 1000, accettato: false, incasso: 0 })
-  G.prossimoSpeciale = ora + O.ogni * 1000
+  G.attese = G.attese.filter((x) => x > ora)
+  if (tut?.attivo() || livelloOra() < O.livello) return
+  let nuovi = 0
+  while (G.speciali.length + G.attese.length < O.massimo && nuovoOrdine()) nuovi++
+  if (!nuovi) return
   suona.bene()
   avviso(TX.nuovoSpeciale)
   segnaSpeciale()
   aggiornaBacheca()
+  salva()
+}
+// un ordine nuovo, diverso da quelli in bacheca: solo lavori dei macchinari che si hanno, e mai più lungo di C.speciali.durataMax secondi
+function nuovoOrdine() {
+  const O = C.speciali
+  const ho = (nome) => G.macchine.some((x) => x.nome === nome && !x.edificio)
+  let tipi = Object.entries(O.tipi).filter(([, t]) => t.strada.every(ho))
+  const primo = !G.tutOFatto && !G.speciali.length // l'ordine del mini tutorial: il più facile
+  if (primo) tipi = tipi.filter(([k]) => k === 'montata')
+  if (!tipi.length) return false
+  const modelli = Object.keys(C.ruote).filter((k) => sbloccato(C.ruote[k].livello))
+  const caso = (lista) => lista[Math.floor(Math.random() * lista.length)]
+  const tra = ([da, a]) => da + Math.floor(Math.random() * (a - da + 1))
+  const uguale = (a, b) => a.tipo === b.tipo && a.modello === b.modello && a.n === b.n && a.stelle === b.stelle
+  let o = null
+  for (let prova = 0; prova < 40; prova++) {
+    let sorte = Math.random() * tipi.reduce((a, [, t]) => a + t.peso, 0)
+    const [tipo, t] = tipi.find(([, x]) => (sorte -= x.peso) < 0) || tipi[0]
+    const secondi = t.strada.reduce((a, x) => a + (O.tempoMano[x] || 30), 0)
+    const massimo = Math.max(1, Math.floor(O.durataMax / secondi))
+    o = { tipo, modello: t.ruota ? caso(modelli) : null, n: Math.min(massimo, tra(O.quanti)), stelle: tra(O.stelle) }
+    if (primo) Object.assign(o, { n: 1, stelle: O.stelle[0] })
+    if (!G.speciali.some((x) => uguale(x, o))) break
+  }
+  const id = Math.max(0, ...G.speciali.map((x) => x.id)) + 1
+  G.speciali.push({ id, ...o, fatti: 0, scade: Date.now() + O.durata * 1000, accettato: false, incasso: 0 })
+  return true
+}
+// video: un ordine che non piace lascia subito il posto a uno nuovo
+function cambiaOrdine(id) {
+  const i = G.speciali.findIndex((x) => x.id === id && !x.accettato)
+  if (i < 0 || !nuovoOrdine()) return
+  G.speciali[i] = G.speciali.pop()
+  segnaSpeciale()
+  aggiornaBacheca()
+  salva()
+}
+// video: l'ordine che doveva arrivare arriva subito
+function saltaAttesa() {
+  if (!G.attese.length) return
+  G.attese.sort((a, b) => a - b).shift()
+  controllaSpeciale()
   salva()
 }
 // accettato: il lavoro a mano parte da solo
@@ -249,7 +283,7 @@ function pagaOrdine(o, moltiplica) {
   rifaiMagazzino()
   G.speciali = G.speciali.filter((x) => x !== o)
   G.inCorso = 0
-  G.prossimoSpeciale = Date.now() + C.speciali.ogni * 1000
+  G.attese.push(Date.now() + C.speciali.ogni * 1000)
   G.soldi += v
   G.venduto += o.n
   guadagno(v)
@@ -678,7 +712,7 @@ function iconaRuota(k) {
 // icona di un ordine speciale secondo il prodotto che chiede
 function iconaOrdine(o) {
   const t = o.tipo || 'ruota'
-  if (t === 'ruota') return iconaRuota(o.modello)
+  if (t === 'ruota' || t === 'montata') return iconaRuota(o.modello)
   const sfumato = (id, c1, c2) => `<defs><radialGradient id="${id}" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></radialGradient></defs>`
   const goccia = '<circle cx="19" cy="19" r="4.5" fill="#e07a24"/><path d="M19 15.500c1.500 2 2.300 3 2.300 4a2.300 2.300 0 0 1-4.600 0c0-1 .8-2 2.300-4z" fill="#fff0d8"/>'
   const buchi = Array.from({ length: 5 }, (_, i) => `<circle cx="12" cy="${12 - 6.500}" r="1.600" fill="#5d6268" transform="rotate(${i * 72} 12 12)"/>`).join('')
@@ -1724,6 +1758,7 @@ function puoiAMano(m, perOrd) {
 }
 function entraAMano(m) {
   salva()
+  sessionStorage.setItem(AL_LAVORO, '1') // al ritorno la fabbrica recupera per intero il tempo passato qui
   const o = ordineInCorso() // se c'è un ordine in corso: strada da fare, modello e stelle minime per poter consegnare
   const strada = o && o.accettato && o.fatti < o.n && m.nome === stradaOrdine(o)[0] ? stradaOrdine(o).map(macchinaDi) : null
   // tutta la catena a mano (banco della ruota e postazioni, fino a 12 macchinari) si fa nella stessa scena, senza ricaricare la pagina
@@ -1749,6 +1784,32 @@ function entraAMano(m) {
   const nuovi = [m, ...catena].filter((x) => !x.fatti || G.rifaiMini).map((x) => x.nome)
   const ordine = o ? `&min=${o.stelle}${strada ? `&ord=${o.id}&modello=${o.modello || ''}&ordine=${restano}` : ''}` : ''
   location.href = `mano.html?m=${m.nome}&id=${m.id}${nuovi.length ? `&nuovi=${nuovi.join(',')}` : ''}${ordine}${catena.length ? `&catena=${catena.map((x) => `${x.nome}:${x.id}`).join(',')}` : ''}`
+}
+const AL_LAVORO = 'officina-turbo-al-lavoro'
+let assente = 0 // da quando si è usciti per un ordine a mano (0: non si torna da un ordine)
+// gli operai hanno continuato a lavorare: si fanno scorrere quei secondi di fabbrica, senza disegnare, con un orologio finto
+async function recupera() {
+  if (!assente) return
+  const vero = Date.now
+  const passo = 0.1
+  const secondi = Math.min(C.speciali.recuperoMassimo, (vero() - assente) / 1000)
+  let ora = vero() - secondi * 1000
+  Date.now = () => ora
+  try {
+    for (let i = 1; i <= secondi / passo; i++) {
+      ora += passo * 1000
+      ogniFotogramma(passo)
+      await null // i movimenti finiti passano a quello dopo
+      if (i % 10 === 0) { riordina(); G.soldi += renditaArchivio() }
+      if (i % Math.round(C.tunnelFreni.ogni / passo) === 0) portaFreni()
+      if (i % 300 === 0) await new Promise((r) => setTimeout(r))
+    }
+  } finally { Date.now = vero }
+  assente = 0
+  conti()
+  mostraLivello()
+  aggiornaBacheca()
+  salva()
 }
 const usaMateriale = (m, x) => { const r = perOrdine ? ordineInCorso()?.riserva : null; if (r && r[x] > 0) r[x]--; else if (m.mat[x] > 0) m.mat[x]--; else if (G.mat[x] > 0) { G.mat[x]--; rifaiMagazzino() } }
 // al ritorno dal lavoro a mano: il pezzo fatto va sul tavolino d'uscita del macchinario
@@ -2239,7 +2300,7 @@ function statoDaSalvare() {
   const mat = { ...G.mat }
   for (const n of nastri) if (n.mat) for (const x of n.pezzi) mat[x.p.k] = (mat[x.p.k] || 0) + 1
   return { v: N.versioneSalvataggio, quando: ora, soldi, gemme: G.gemme, terreni: G.terreni, trasporti: G.trasporti, archivio: G.archivio, ob: G.ob, sf: G.sf, punti: G.punti, mat, magazziniere: G.magazziniere, auto: G.auto, ordini: G.ordini, scorta: G.scorta, venduto: G.venduto,
-    guida: G.guida, tut: G.tut, tutN: G.tutN, tutNFatto: G.tutNFatto, tutO: G.tutO, tutOFatto: G.tutOFatto, bac: G.bac, sug: G.sug, rifaiMini: G.rifaiMini, tutFlag: G.tutFlag, tutFatto: G.tutFatto, quant: G.quant, alSecondo: G.alSecondo, consegne: G.consegne, tot: G.tot, storia: G.storia, speciali: G.speciali, inCorso: G.inCorso, prossimoSpeciale: G.prossimoSpeciale, pila: G.pila.map(pz), macchine,
+    guida: G.guida, tut: G.tut, tutN: G.tutN, tutNFatto: G.tutNFatto, tutO: G.tutO, tutOFatto: G.tutOFatto, bac: G.bac, sug: G.sug, rifaiMini: G.rifaiMini, tutFlag: G.tutFlag, tutFatto: G.tutFatto, quant: G.quant, alSecondo: G.alSecondo, consegne: G.consegne, tot: G.tot, storia: G.storia, speciali: G.speciali, inCorso: G.inCorso, attese: G.attese, pila: G.pila.map(pz), macchine,
     luogo: G.luogo, deposito: G.deposito,
     nastri: G.su && !G.su.nuovo ? [] : nastri.map(datiNastro) }
 }
@@ -2624,7 +2685,8 @@ function ripristina(st) {
   preparaGriglia()
   applicaTerreni()
   Object.assign(G, { soldi: st.soldi, gemme: st.gemme || 0, archivio: st.archivio || {}, trasporti: st.trasporti || {}, ob: st.ob || {}, sf: st.sf || {}, punti: st.punti || 0, mat: st.mat || {}, ordini: st.ordini || [], scorta: st.scorta || 0, venduto: st.venduto || 0,
-    guida: st.guida ?? 0, tut: st.tut ?? ((st.guida ?? 0) >= 3 ? 99 : 0), tutN: st.tutN || 0, rifaiMini: !!st.rifaiMini, tutNFatto: st.tutNFatto ?? !!st.nastri?.length, tutO: st.tutO || 0, tutOFatto: st.tutOFatto ?? !!(st.speciali?.length || st.prossimoSpeciale), sug: st.sug || null, bac: st.bac || { muro: 'nord', t: 0 }, tutFlag: st.tutFlag || {}, tutFatto: st.tutFatto ?? (st.guida ?? 0) >= 3, quant: [1, 10, 100].includes(st.quant) ? st.quant : 1, alSecondo: st.alSecondo || 0, consegne: { ...G.consegne, ...(consegneSalvate(st.consegne) || {}) }, tot: st.tot || G.tot, storia: st.storia || [], speciali: st.speciali || (st.speciale ? [{ ...st.speciale, id: 1, accettato: false, incasso: 0 }] : []), inCorso: st.inCorso || 0, prossimoSpeciale: st.prossimoSpeciale || 0 })
+    guida: st.guida ?? 0, tut: st.tut ?? ((st.guida ?? 0) >= 3 ? 99 : 0), tutN: st.tutN || 0, rifaiMini: !!st.rifaiMini, tutNFatto: st.tutNFatto ?? !!st.nastri?.length, tutO: st.tutO || 0, tutOFatto: st.tutOFatto ?? !!(st.speciali?.length || st.attese?.length || st.prossimoSpeciale), sug: st.sug || null, bac: st.bac || { muro: 'nord', t: 0 }, tutFlag: st.tutFlag || {}, tutFatto: st.tutFatto ?? (st.guida ?? 0) >= 3, quant: [1, 10, 100].includes(st.quant) ? st.quant : 1, alSecondo: st.alSecondo || 0, consegne: { ...G.consegne, ...(consegneSalvate(st.consegne) || {}) }, tot: st.tot || G.tot, storia: st.storia || [], speciali: st.speciali || (st.speciale ? [{ ...st.speciale, id: 1, accettato: false, incasso: 0 }] : []), inCorso: st.inCorso || 0, attese: st.attese || [] })
+  if (!st.attese) for (const o of G.speciali) o.scade = Date.now() + C.speciali.durata * 1000 // gli ordini già in bacheca restano, con la scadenza nuova
   const perId = ricostruisciMacchine(st.macchine || [])
   creaEdifici()
   G.magazziniere = !!st.magazziniere
@@ -2639,7 +2701,10 @@ function ripristina(st) {
   // a gioco chiuso si guadagna una parte di quello che si faceva giocando
   const via = Math.max(0, (Date.now() - st.quando) / 1000)
   const extra = Math.floor(G.alSecondo * via * C.offline.parte + renditaArchivio() * via)
-  if (via > C.offline.minimo && extra > 0) {
+  const daOrdine = sessionStorage.getItem(AL_LAVORO) && via <= C.speciali.recuperoMassimo
+  sessionStorage.removeItem(AL_LAVORO)
+  if (daOrdine) assente = st.quando
+  else if (via > C.offline.minimo && extra > 0) {
     // Ritira dà il guadagno; di fianco c'è sempre il video per averlo doppio. Se si chiude senza scegliere, si ritira il normale.
     let preso = false
     const dai = (n) => { if (preso) return; preso = true; G.soldi += n; conti(true); salva() }
@@ -2898,7 +2963,7 @@ try {
   OB = creaObiettivi({ C, G, livello: livelloOra, lavorano })
   tut = creaTutorial({ G, C, TX, lavorano, avviso, suona, salva, conti, livello: livelloOra })
   SC = creaSchermate({ segna: (k) => tut?.segna(k), tutAttivo: () => !!tut?.attivo(), tutRiavvia: () => tut.riavvia(), suoniAccesi, cambiaSuoni, vibraAccesa, cambiaVibra, azzera, C, K, G, TX, FIN, OB, mostraPremio, compra, conti, aggiornaBacheca, moneta: MONETA, corto, tasto, puoiAMano, entraAMano, sbloccato, paga, salva, assumi, modoNastro, solleva, aggiornaSegni, ED,
-    assumiMagazziniere, autoRegola, autoCambia, livelloMag, tipiMag, scortaDi, cambiaModello, compraTerreno, compraTrasporto, compraTunnelFreni, vaiAlLuogo, luogoPronto, luoghi: luoghiEsistenti, suona, accettaOrdine, continuaOrdine, pagaOrdine, valoreSpeciale: (p) => Math.round(K.valore(p) * C.speciali.paga * bonusCamion()), valorePrevisto, stradaOrdine, iconaOrdine, avviso, nuovaMacchina, materialiPer, iconaRuota })
+    assumiMagazziniere, autoRegola, autoCambia, livelloMag, tipiMag, scortaDi, cambiaModello, compraTerreno, compraTrasporto, compraTunnelFreni, vaiAlLuogo, luogoPronto, luoghi: luoghiEsistenti, suona, accettaOrdine, continuaOrdine, pagaOrdine, cambiaOrdine, saltaAttesa, valoreSpeciale: (p) => Math.round(K.valore(p) * C.speciali.paga * bonusCamion()), valorePrevisto, stradaOrdine, iconaOrdine, avviso, nuovaMacchina, materialiPer, iconaRuota })
   caricato = true
   tut.aggiorna()
   tut.mostra()
@@ -2906,9 +2971,11 @@ try {
   pezzoAMano()
   mettiPerProva(perProva)
   mostraLivello()
+  await recupera()
   $('#livello').onclick = () => { sveglia(); if (G.guida < 3) return; suona.tac(); SC.fabbrica() }
   segnaSpeciale()
-  setInterval(() => { controllaSpeciale(); salva() }, 10000)
+  setInterval(controllaSpeciale, 1000)
+  setInterval(salva, 10000)
   setInterval(riordina, 1000)
   setInterval(portaFreni, C.tunnelFreni.ogni * 1000)
   setInterval(() => { controllaArchivio(); for (const m of G.macchine) aspetto(m, C, Z.aspetti) }, 3000)

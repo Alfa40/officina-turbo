@@ -14,7 +14,7 @@ export function creaTutorial({ G, C, TX, lavorano, avviso, suona, salva, conti, 
     { id: 'sposta', fatto: () => flag().sposta, mira: { mondo: 'macchina', dom: ['#conferma'] }, tocco: [], az: [], tieni: true }, // sollevato il macchinario, si illumina Conferma
     { id: 'operaio', fatto: () => !!lavorano()[0]?.operaio, mira: { mondo: 'macchina', dom: ['[data-az=assumi]'] }, tocco: ['macchina'], az: ['assumi'], scheda: 'migliora', entra: servono(C.operaio.prezzo) },
     { id: 'ordina', fatto: () => flag().ordine, mira: { mondo: 'magazzino', dom: ['[data-az=ordina]'] }, tocco: ['magazzino'], az: ['ordina'], entra: servono(C.materiali.cerchio.prezzo * C.ordina * 2) },
-    { id: 'migliora', fatto: () => flag().migliora, mira: { mondo: 'macchina', dom: ['[data-az=migliora]', '[data-scheda=migliora]'] }, tocco: ['macchina'], az: ['migliora'], scheda: 'migliora', entra: servono(C.operaio.migliora * 2) },
+    { id: 'migliora', fatto: () => flag().migliora, mira: { mondo: 'macchina', dom: ['[data-az=migliora]', '[data-scheda=info] ~ [data-scheda=migliora]'] }, tocco: ['macchina'], az: ['migliora'], scheda: 'migliora', entra: servono(C.operaio.migliora * 2) },
     { id: 'consegne', fatto: () => flag().consegne, mira: { mondo: 'spiazzo' }, tocco: ['consegne'], az: [] },
     { id: 'bacheca', fatto: () => flag().bacheca, mira: { mondo: 'bacheca' }, tocco: ['bacheca'], az: [] }
   ]
@@ -24,7 +24,7 @@ export function creaTutorial({ G, C, TX, lavorano, avviso, suona, salva, conti, 
     { id: 'nastro1', fatto: () => flag().nastroDisegnato, mira: {}, tocco: [], az: [], tieni: true, entra: servono(C.nastro.pezzo * 12) },
     { id: 'nastro2', fatto: () => flag().nastroDisegnato && !G.nastroModo, mira: { dom: ['#fine-nastro'] }, tocco: [], az: [], tieni: true }
   ]
-  // mini tutorial degli ordini: parte da solo quando compare il primo ordine (livello degli ordini) e ci sono smontagomme ed equilibratrice
+  // mini tutorial degli ordini: parte da solo quando compare il primo ordine (livello degli ordini) e c'è lo smontagomme
   const ORDINI = [
     { id: 'ordini0', fatto: () => flag().ordiniBacheca, mira: { mondo: 'bacheca' }, tocco: ['bacheca'], az: [] },
     { id: 'ordini1', fatto: () => flag().ordineAccettato, mira: { mondo: 'bacheca', dom: ['[data-az=accetta]'] }, tocco: ['bacheca'], az: ['accetta'] }
@@ -32,7 +32,7 @@ export function creaTutorial({ G, C, TX, lavorano, avviso, suona, salva, conti, 
   const N = PASSI.length
   let entrato = ''
   const attivo = () => G.tut < N
-  const haLaStrada = () => ['smontagomme', 'equilibratrice'].every((nome) => lavorano().some((m) => m.nome === nome))
+  const haLaStrada = () => lavorano().some((m) => m.nome === 'smontagomme')
   const ordiniAttivo = () => !attivo() && G.tutFatto && !G.tutOFatto && livello() >= C.speciali.livello && !(G.tutN > 0 && !G.tutNFatto) && (G.tutO > 0 || (G.speciali.some((o) => !o.accettato) && haLaStrada()))
   const nastroAttivo = () => !attivo() && !ordiniAttivo() && G.tutFatto && !G.tutNFatto && livello() >= C.nastro.livello && (G.tutN > 0 || lavorano().length >= 2)
   const lista = () => (attivo() ? PASSI : ordiniAttivo() ? ORDINI : NASTRO)

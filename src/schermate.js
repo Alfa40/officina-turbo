@@ -133,7 +133,7 @@ export function creaSchermate(X) {
       az: {
         migliora(v) {
           if (v === 'operaio') { if (!m.operaio || !X.paga(C.operaio.migliora * m.operaio.livello)) return; m.operaio.livello++ } else { if (!X.paga(C.operaio.migliora * m.livello)) return; m.livello++ }
-          X.salva(); X.segna?.('migliora'); macchina(m, 'migliora')
+          X.salva(); macchina(m, 'migliora'); X.segna?.('migliora')
         },
         assumi() { if (!X.paga(C.operaio.prezzo)) return; X.assumi(m); X.salva(); macchina(m, 'migliora') },
         disegna() { FIN.chiudi(); X.modoNastro(true) },
@@ -201,7 +201,7 @@ export function creaSchermate(X) {
         ordina(k) {
           const q = quanti()
           if ((G.mat[k] || 0) + inArrivo(k) + q > max() || !X.paga(C.materiali[k].prezzo * q)) return
-          G.ordini.push({ k, n: q }); X.avviso(`${TX.inArrivo}: ${TX.materiali[k]} ${q}`); X.salva(); X.segna?.('ordine'); magazzino('scorte', nome)
+          G.ordini.push({ k, n: q }); X.avviso(`${TX.inArrivo}: ${TX.materiali[k]} ${q}`); X.salva(); magazzino('scorte', nome); X.segna?.('ordine') // il tutorial segna dopo il ridisegno: così chiude la finestra e non resta acceso "Migliora" del magazzino
         }
       }
     })
@@ -390,19 +390,23 @@ export function creaSchermate(X) {
   const premioHtml = (p) => `<span class="premi"><span>${X.moneta}${X.corto(p.monete || 0)}</span>${p.gemme ? `<span>${ICO.gemma}${p.gemme}</span>` : ''}${Object.entries(p.mat || {}).map(([k, n]) => `<span>${piccola(`img/materiale-${k}.webp`)}${n}</span>`).join('')}</span>`
   const tempoResta = (sec) => { const h = Math.floor(sec / 3600); return h >= 24 ? `${Math.floor(h / 24)}g ${h % 24}h` : `${h}h ${String(Math.floor((sec % 3600) / 60)).padStart(2, '0')}m` }
   const ritira = (az, v) => `<span class="coppia"><button class="tasto forte" data-az="${az}" data-v="${v}" aria-label="${tt.ritira}">${ICO.ok}</button><button class="tasto forte" data-az="${az}Video" data-v="${v}" aria-label="${tt.video}">${ICO.video}x2</button></span>`
-  // ordini speciali (fino a 3): si vedono qui con il tasto Accetta; accettato, il lavoro a mano parte da solo
+  // ordini speciali (5): si vedono qui con il tasto Accetta; accettato, il lavoro a mano parte da solo
+  const OROLOGIO = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.200l3.500 2"/></svg>'
   const ordiniHtml = () => {
-    if (!G.speciali.length) return `<div class="stato attesa"><i></i>${TX.ui.niente}</div>`
+    if (!G.speciali.length && !G.attese.length) return `<div class="stato attesa"><i></i>${TX.ui.niente}</div>`
+    const video = (az, v, nome) => `<button class="tasto" data-az="${az}" data-v="${v}" aria-label="${nome}">${ICO.video}</button>`
+    const attese = [...G.attese].sort((a, b) => a - b).map((t, i) => riga(`<span style="width:56px;height:56px;flex:none;display:grid;place-items:center">${OROLOGIO}</span>`, TX.ordineTra, `${Math.max(1, Math.ceil((t - Date.now()) / 60000))}m`, i ? '' : video('saltaAttesa', '', TX.saltaAttesa))).join('')
     return G.speciali.map((o) => {
-      const resta = Math.max(1, Math.ceil((o.scade - Date.now()) / 60000))
+      const minuti = Math.max(1, Math.ceil((o.scade - Date.now()) / 60000))
+      const resta = minuti >= 60 ? `${Math.floor(minuti / 60)}h` : `${minuti}m`
       const lavori = X.stradaOrdine(o).length
       const pezzo = (ico, t) => `<span style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap">${ico}${t}</span>`
       const mini = (i) => i.replace('<svg', '<svg width="18" height="18"')
-      const sotto = `<span style="display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px">${pezzo(mini(ICO.stella), o.stelle)}${pezzo(mini(ICO.lavori), lavori)}${pezzo(X.moneta, X.corto(X.valorePrevisto(o)))}${pezzo('', o.accettato ? `${o.fatti} / ${o.n}` : `${resta}m`)}</span>`
-      const azione = o.accettato ? (o.id === G.inCorso && o.fatti < o.n ? X.tasto('continua', TX.continua) : '') : G.inCorso ? '' : X.tasto('accetta', TX.accetta, o.id)
+      const sotto = `<span style="display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px">${pezzo(mini(ICO.stella), o.stelle)}${pezzo(mini(ICO.lavori), lavori)}${pezzo(X.moneta, X.corto(X.valorePrevisto(o)))}${pezzo('', o.accettato ? `${o.fatti} / ${o.n}` : resta)}</span>`
+      const azione = o.accettato ? (o.id === G.inCorso && o.fatti < o.n ? X.tasto('continua', TX.continua) : '') : `<span class="coppia">${video('cambiaOrdine', o.id, TX.cambiaOrdine)}${G.inCorso ? '' : X.tasto('accetta', TX.accetta, o.id)}</span>`
       const nome = `${TX.ordineTipo[o.tipo || 'ruota']}${o.modello ? ` ${TX.ruote[o.modello]}` : ''} x${o.n}`
-      return riga(`<span style="width:56px;height:56px;flex:none;display:block">${X.iconaOrdine(o)}</span>`, nome, sotto, azione)
-    }).join('')
+      return riga(`<span style="width:56px;height:56px;flex:none;display:block">${X.iconaOrdine(o)}</span>`, nome, sotto, azione).replace('class="scheda-riga"', 'class="scheda-riga ordine"')
+    }).join('') + attese
   }
   // ordine finito: il pagamento arriva una volta sola, con il video si raddoppia
   function ordineFinito(o) {
@@ -434,6 +438,8 @@ export function creaSchermate(X) {
       az: {
         accetta(id) { X.accettaOrdine(Number(id)) },
         continua() { X.continuaOrdine() },
+        async cambiaOrdine(id) { if (!(await X.mostraPremio('ordine'))) return; X.cambiaOrdine(Number(id)); bacheca('ordini') },
+        async saltaAttesa() { if (!(await X.mostraPremio('ordine'))) return; X.saltaAttesa(); bacheca('ordini') },
         ritiraOb(id) { const p = OB.ritiraOb(id); if (p) preso(p, false, 'ob') },
         ritiraSf(v) { const p = OB.ritiraSf(v[0], Number(v.slice(1))); if (p) preso(p, false, 'sf') },
         ritiraObVideo(id) { return conVideo(OB.ritiraOb, id, 'ob') },
