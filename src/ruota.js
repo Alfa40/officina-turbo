@@ -380,7 +380,7 @@ $('#aiuto').onclick = () => G.mano.subito()
 componi(ctx.amb.st)
 if (ORDINE > 1) bancale = creaBancale()
 if (PRIMO > 0) { G.giro = 0; G.ruota.position.fromArray(G.m.equilibratrice) }
-await vaiAlPasso(PRIMO, false)
+await vaiAlPasso(ctx.prova ? Math.max(PRIMO, Math.min(ULTIMO, Number(new URLSearchParams(location.search).get('passo')) || 0)) : PRIMO, false) // ?prova&passo=4: per provare un passo da solo
 S.inquadra(passo.vista, true)
 if (ctx.prova) Object.assign(window, { G, vaiAlPasso, mostraFine, passoOra: () => passo, kOra: () => k })
 return { ogni: ogniFotogramma }

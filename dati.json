@@ -48,7 +48,8 @@
     "minima": 1.9,
     "massima": 3.4,
     "attesa": 900,
-    "inerzia": 2.2,
+    "sfiato": 0.12,
+    "sfiatoTempo": 0.3,
     "risposta": 6,
     "giustaMin": 2,
     "giustaMax": 2.4,
@@ -1019,6 +1020,9 @@
         "pausa": 0.6
       },
       "extraLavoro": 0.25,
+      "dalTutorial": [
+        "equilibratrice"
+      ],
       "tipi": {
         "montata": {
           "strada": [

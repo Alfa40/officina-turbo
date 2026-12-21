@@ -361,7 +361,9 @@ export function passoAria(G) {
   let pausa = 0
   let scatti = 0
   let colpo = 0
-  let vbar = 0 // quanto sale la lancetta ora (bar al secondo): non si ferma subito se si toglie il dito
+  let vbar = 0 // quanto sale la lancetta ora (bar al secondo): parte piano quando premi, si ferma subito quando togli il dito
+  let premuto = 0 // secondi di aria dati in questa pressione
+  let sfiata = 0 // bar che la valvola deve ancora perdere dopo aver tolto la boccuccia
   const giusta = tra(A.giustaMin, A.giustaMax) // la pressione giusta cambia da ruota a ruota
   const perdita = capita() // imprevisto: una piccola perdita, la lancetta scende piano da ferma
   G.man.zona?.(giusta) // la zona verde del manometro sta dove serve a questa ruota
@@ -405,6 +407,8 @@ export function passoAria(G) {
     },
     su() {
       if (st === 'mano') { st = 'prendi'; riponi(G, 'pistola') }
+      if (st === 'gonfia' && preme && bar > 0.2) sfiata = A.sfiato * Math.min(1, premuto / 0.6) // un tocco brevissimo non ha gonfiato abbastanza per sfiatare
+      premuto = 0
       preme = false
       pausa = 0
     },
@@ -413,12 +417,17 @@ export function passoAria(G) {
       if (st === 'mano') { pist.position.lerp(meta, q); pist.quaternion.slerp(quat, q * 0.5) }
       st === 'prendi' || st === 'mano' ? G.segno.metti(punta, dir, 0.014) : G.segno.via()
       if (st !== 'gonfia') return
-      aria(preme ? 0.16 : 0, 1 + bar * 0.12)
-      // la lancetta ha inerzia: sale piano quando premi e continua a salire ancora un po' quando togli il dito
-      if (preme) vbar += (A.alSecondo * (scatti < 2 ? 1.15 : 1) - vbar) * Math.min(1, dt * A.risposta)
-      else { vbar *= Math.exp(-dt * A.inerzia); if (vbar < 0.01) vbar = 0 }
+      if (preme || sfiata <= 0) aria(preme ? 0.16 : 0, 1 + bar * 0.12)
+      // l'aria entra solo finché premi e si ferma subito quando togli il dito; staccando la boccuccia la valvola sfiata un poco (A.sfiato)
+      if (preme) { vbar += (A.alSecondo * (scatti < 2 ? 1.15 : 1) - vbar) * Math.min(1, dt * A.risposta); premuto += dt } else vbar = 0
       bar = Math.min(A.massima, bar + vbar * dt)
-      if (perdita && !preme && vbar === 0 && bar > 0) bar = Math.max(0, bar - A.perdita * dt)
+      if (sfiata > 0) {
+        const quanto = Math.min(sfiata, (A.sfiato / A.sfiatoTempo) * dt, bar)
+        bar -= quanto
+        sfiata -= quanto
+        aria(0.05, 1.5) // il soffio breve dell'aria che esce
+      }
+      if (perdita && !preme && sfiata <= 0 && bar > 0) bar = Math.max(0, bar - A.perdita * dt)
       if (scatti < 2 && bar > A.scatti[scatti]) { // i bordi della gomma scattano contro il cerchio
         scatti++
         colpo = 1
@@ -431,8 +440,8 @@ export function passoAria(G) {
       v.uGonfia.value = Math.min(1, bar / 1.5) + Math.max(0, bar - 2.4) * 0.35
       pist.position.copy(punta).addScaledVector(dir, -0.004 + colpo * 0.004 * Math.sin(colpo * 20))
       G.man.valore = bar
-      G.man.trema = preme ? 0.05 : vbar > 0 ? 0.03 : 0
-      if (!preme && vbar === 0 && bar >= A.minima) { pausa += dt * 1000; if (pausa > A.attesa) chiudi() }
+      G.man.trema = preme ? 0.05 : sfiata > 0 ? 0.03 : 0
+      if (!preme && sfiata <= 0 && bar >= A.minima) { pausa += dt * 1000; if (pausa > A.attesa) chiudi() }
     },
     mano() {
       if (st === 'prendi') return [pist.localToWorld(new T.Vector3(0, 0.03, 0.17)), punta]
