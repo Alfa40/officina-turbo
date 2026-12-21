@@ -12,9 +12,13 @@ export function creaFinestra({ sveglia, suona, testi, puo, dopo }) {
   let giro = 0
   const dentro = () => $('#scheda .dentro')
 
+  // numero rosso sulle schede che hanno qualcosa da ritirare (s.segno)
+  let segni = ''
+  const conSegni = () => def.schede.map((s) => s.segno?.() || 0).join()
   function disegnaSchede() {
+    segni = conSegni()
     const barra = $('#scheda .schede')
-    barra.innerHTML = def.schede.length > 1 ? def.schede.map((s) => `<button class="${s.id === corrente ? 'su' : ''}" data-scheda="${s.id}">${s.nome}</button>`).join('') : ''
+    barra.innerHTML = def.schede.length > 1 ? def.schede.map((s) => `<button class="${s.id === corrente ? 'su' : ''}" data-scheda="${s.id}">${s.nome}${s.segno?.() ? `<i>${s.segno()}</i>` : ''}</button>`).join('') : ''
     barra.style.display = def.schede.length > 1 ? '' : 'none'
   }
   function disegnaContenuto(tieni) {
@@ -41,6 +45,7 @@ export function creaFinestra({ sveglia, suona, testi, puo, dopo }) {
     $('#velo-scheda').classList.add('si')
     clearInterval(giro)
     giro = setInterval(() => { // le schede "vive" si aggiornano da sole (tempi, stato)
+      if (def && conSegni() !== segni) disegnaSchede()
       const s = def?.schede.find((x) => x.id === corrente)
       if (s?.vivo && $('#scheda').classList.contains('si')) disegnaContenuto(true)
     }, 1000)

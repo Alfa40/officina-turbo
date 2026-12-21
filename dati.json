@@ -128,31 +128,103 @@
       ]
     },
     "esposizione": 1.35,
-    "aspetti": [1, 5, 10, 15],
+    "aspetti": [
+      1,
+      5,
+      10,
+      15
+    ],
     "livelloMassimoMacchina": 20,
     "reparti": {
       "ruote": {
         "moltiplicatore": 0.5,
         "luogo": 1,
         "capannoni": {
-          "montaggio": { "livello": 1, "prezzo": 0, "macchine": ["smontagomme", "equilibratrice", "rifilatrice", "verniciatura"] },
-          "grezzi": { "livello": 4, "prezzo": 20000, "terreno": "nord", "macchine": ["saldatrice", "pressa", "gommatrice", "forno", "tornio"] },
-          "controllo": { "livello": 11, "prezzo": 60000, "terreno": "est", "macchine": ["imballo"] }
+          "montaggio": {
+            "livello": 1,
+            "prezzo": 0,
+            "macchine": [
+              "smontagomme",
+              "equilibratrice",
+              "rifilatrice",
+              "verniciatura"
+            ]
+          },
+          "grezzi": {
+            "livello": 6,
+            "prezzo": 20000,
+            "terreno": "nord",
+            "macchine": [
+              "saldatrice",
+              "pressa",
+              "gommatrice",
+              "forno",
+              "tornio"
+            ]
+          },
+          "controllo": {
+            "livello": 16,
+            "prezzo": 60000,
+            "terreno": "est",
+            "macchine": [
+              "collaudo",
+              "imballo"
+            ]
+          }
         }
       },
       "freni": {
         "moltiplicatore": 0.5,
         "luogo": 1,
         "capannoni": {
-          "montaggio": { "livello": 25, "prezzo": 100000, "terreno": "f1", "macchine": ["montaggio", "rettifica"] },
-          "grezzi": { "livello": 31, "prezzo": 60000, "terreno": "f2", "macchine": ["fonderia", "pastiglie", "cottura"] },
-          "controllo": { "livello": 40, "prezzo": 180000, "terreno": "f3", "macchine": [] }
+          "montaggio": {
+            "livello": 25,
+            "prezzo": 100000,
+            "terreno": "f1",
+            "macchine": [
+              "montaggio",
+              "rettifica",
+              "verniciaDisco",
+              "montaggioPinza",
+              "smussatrice"
+            ]
+          },
+          "grezzi": {
+            "livello": 35,
+            "prezzo": 60000,
+            "terreno": "f2",
+            "macchine": [
+              "cottura",
+              "pastiglie",
+              "miscelatore",
+              "fonderia",
+              "tornioDisco",
+              "fresaPinza"
+            ]
+          },
+          "controllo": {
+            "livello": 50,
+            "prezzo": 180000,
+            "terreno": "f3",
+            "macchine": [
+              "collaudoFreni",
+              "imballoFreni"
+            ]
+          }
         }
       }
     },
     "luoghi": {
-      "1": { "nome": "Zona industriale", "pavimento": "cemento", "muri": "mattoni" },
-      "2": { "nome": "Zona nuova", "pavimento": "cemento chiaro", "muri": "intonaco" }
+      "1": {
+        "nome": "Zona industriale",
+        "pavimento": "cemento",
+        "muri": "mattoni"
+      },
+      "2": {
+        "nome": "Zona nuova",
+        "pavimento": "cemento chiaro",
+        "muri": "intonaco"
+      }
     },
     "macchine": {
       "smontagomme": {
@@ -187,7 +259,7 @@
         "prezzo": 3500,
         "tempo": 5,
         "scala": 1.25,
-        "livello": 6,
+        "livello": 8,
         "entra": [],
         "usa": "lamiera",
         "esce": "grezzo"
@@ -197,7 +269,7 @@
         "prezzo": 4200,
         "tempo": 5,
         "scala": 1.15,
-        "livello": 4,
+        "livello": 6,
         "entra": [
           "grezzo"
         ],
@@ -209,7 +281,7 @@
         "prezzo": 9000,
         "tempo": 6,
         "scala": 1.1,
-        "livello": 9,
+        "livello": 3,
         "entra": [
           "cerchio",
           "lega"
@@ -222,18 +294,20 @@
         "prezzo": 12000,
         "tempo": 3.5,
         "scala": 1.15,
-        "livello": 11,
+        "livello": 18,
         "entra": [
-          "equilibrata"
+          "equilibrata",
+          "collaudata"
         ],
-        "esce": "imballata"
+        "esce": "imballata",
+        "larghezza": 3
       },
       "forno": {
         "misura": "medio",
         "prezzo": 22000,
         "tempo": 10,
         "scala": 1.15,
-        "livello": 14,
+        "livello": 10,
         "entra": [],
         "usa": "lingotto",
         "esce": "colato"
@@ -243,7 +317,7 @@
         "prezzo": 26000,
         "tempo": 9,
         "scala": 1.15,
-        "livello": 17,
+        "livello": 12,
         "entra": [
           "colato"
         ],
@@ -254,7 +328,7 @@
         "prezzo": 40000,
         "tempo": 8,
         "scala": 1.1,
-        "livello": 21,
+        "livello": 14,
         "entra": [],
         "usa": "mescola",
         "esce": "gommaGrezza"
@@ -264,17 +338,17 @@
         "prezzo": 90000,
         "tempo": 6,
         "scala": 1.1,
-        "livello": 35,
+        "livello": 42,
         "entra": [],
         "usa": "ghisa",
-        "esce": "discoGrezzo"
+        "esce": "discoFuso"
       },
       "rettifica": {
         "misura": "medio",
         "prezzo": 35000,
         "tempo": 5,
         "scala": 1.1,
-        "livello": 28,
+        "livello": 27,
         "entra": [
           "discoGrezzo"
         ],
@@ -286,17 +360,19 @@
         "prezzo": 130000,
         "tempo": 5,
         "scala": 1.1,
-        "livello": 40,
-        "entra": [],
-        "usa": "ferodo",
-        "esce": "pastCruda"
+        "livello": 37,
+        "entra": [
+          "ferodo"
+        ],
+        "esce": "pastCruda",
+        "oppure": "ferodo"
       },
       "cottura": {
         "misura": "medio",
         "prezzo": 60000,
         "tempo": 6,
         "scala": 1.1,
-        "livello": 31,
+        "livello": 35,
         "entra": [
           "pastCruda"
         ],
@@ -310,14 +386,31 @@
         "scala": 1.3,
         "livello": 25,
         "entra": [
+          "discoVern",
           "disco",
-          "pastiglia"
+          "pastFinita",
+          "pastiglia",
+          "pinza"
         ],
         "tutti": true,
         "esce": "freno",
         "oppure": [
           "disco",
-          "pastiglia"
+          "pastiglia",
+          "pinza"
+        ],
+        "gruppi": [
+          [
+            "discoVern",
+            "disco"
+          ],
+          [
+            "pastFinita",
+            "pastiglia"
+          ],
+          [
+            "pinza"
+          ]
         ]
       },
       "rifilatrice": {
@@ -325,11 +418,111 @@
         "prezzo": 30000,
         "tempo": 4,
         "scala": 1.1,
-        "livello": 19,
+        "livello": 4,
         "entra": [
           "gommaGrezza"
         ],
         "esce": "gomma"
+      },
+      "collaudo": {
+        "misura": "medio",
+        "prezzo": 15000,
+        "tempo": 4,
+        "scala": 1.1,
+        "livello": 16,
+        "entra": [
+          "equilibrata"
+        ],
+        "esce": "collaudata"
+      },
+      "tornioDisco": {
+        "misura": "medio",
+        "prezzo": 70000,
+        "tempo": 6,
+        "scala": 1.1,
+        "livello": 44,
+        "entra": [
+          "discoFuso"
+        ],
+        "oppure": "discoFuso",
+        "esce": "discoGrezzo"
+      },
+      "verniciaDisco": {
+        "misura": "medio",
+        "prezzo": 45000,
+        "tempo": 5,
+        "scala": 1.1,
+        "livello": 29,
+        "entra": [
+          "disco"
+        ],
+        "esce": "discoVern"
+      },
+      "miscelatore": {
+        "misura": "medio",
+        "prezzo": 100000,
+        "tempo": 5,
+        "scala": 1.1,
+        "livello": 39,
+        "entra": [],
+        "usa": "polvere",
+        "esce": "ferodo"
+      },
+      "smussatrice": {
+        "misura": "medio",
+        "prezzo": 55000,
+        "tempo": 4,
+        "scala": 1.1,
+        "livello": 33,
+        "entra": [
+          "pastiglia"
+        ],
+        "esce": "pastFinita"
+      },
+      "fresaPinza": {
+        "misura": "medio",
+        "prezzo": 120000,
+        "tempo": 7,
+        "scala": 1.1,
+        "livello": 46,
+        "entra": [],
+        "usa": "alluminio",
+        "esce": "corpoPinza"
+      },
+      "montaggioPinza": {
+        "misura": "medio",
+        "prezzo": 40000,
+        "tempo": 6,
+        "scala": 1.1,
+        "livello": 31,
+        "entra": [
+          "corpoPinza"
+        ],
+        "oppure": "corpoPinza",
+        "esce": "pinza"
+      },
+      "collaudoFreni": {
+        "misura": "medio",
+        "prezzo": 200000,
+        "tempo": 5,
+        "scala": 1.1,
+        "livello": 50,
+        "entra": [
+          "freno"
+        ],
+        "esce": "frenoOk"
+      },
+      "imballoFreni": {
+        "misura": "medio",
+        "prezzo": 230000,
+        "tempo": 4,
+        "scala": 1.1,
+        "livello": 53,
+        "entra": [
+          "freno",
+          "frenoOk"
+        ],
+        "esce": "frenoImballato"
       }
     },
     "valori": {
@@ -346,8 +539,17 @@
       "disco": 130,
       "pastCruda": 45,
       "pastiglia": 110,
-      "freno": 420,
-      "gommaGrezza": 15
+      "freno": 520,
+      "gommaGrezza": 15,
+      "collaudata": 160,
+      "discoFuso": 40,
+      "discoVern": 150,
+      "ferodo": 20,
+      "pastFinita": 125,
+      "corpoPinza": 60,
+      "pinza": 100,
+      "frenoOk": 580,
+      "frenoImballato": 700
     },
     "attesa": 3,
     "spiazzo": 8,
@@ -371,9 +573,18 @@
     },
     "carico": 4,
     "trasporto": {
-      "ordine": ["carrello", "tunnel"],
-      "carrello": { "prezzo": 15000, "velocita": 1.6 },
-      "tunnel": { "prezzo": 90000, "velocita": 2.6 }
+      "ordine": [
+        "carrello",
+        "tunnel"
+      ],
+      "carrello": {
+        "prezzo": 15000,
+        "velocita": 1.6
+      },
+      "tunnel": {
+        "prezzo": 90000,
+        "velocita": 2.6
+      }
     },
     "tunnelFreni": {
       "prezzo": 250000,
@@ -382,20 +593,48 @@
       "scatole": 8,
       "ogni": 2,
       "durata": 6,
-      "percorso": [[23, 19], [26, 19], [26, -13], [9.5, -13]]
+      "percorso": [
+        [
+          23,
+          19
+        ],
+        [
+          26,
+          19
+        ],
+        [
+          26,
+          -13
+        ],
+        [
+          9.5,
+          -13
+        ]
+      ]
     },
     "terreno": {
       "est": {
         "prezzo": 60000,
-        "livello": 11
+        "livello": 16
       },
       "nord": {
         "prezzo": 20000,
-        "livello": 4
+        "livello": 6
       },
-      "f1": { "prezzo": 100000, "livello": 25 },
-      "f2": { "prezzo": 60000, "livello": 31, "dopo": "f1" },
-      "f3": { "prezzo": 180000, "livello": 40, "dopo": "f2" }
+      "f1": {
+        "prezzo": 100000,
+        "livello": 25
+      },
+      "f2": {
+        "prezzo": 60000,
+        "livello": 35,
+        "dopo": "f1"
+      },
+      "f3": {
+        "prezzo": 180000,
+        "livello": 50,
+        "dopo": "f2"
+      }
     },
     "vista": {
       "guarda": [
@@ -433,14 +672,23 @@
       "verniciatura",
       "smontagomme",
       "equilibratrice",
+      "collaudo",
       "imballo",
       "gommatrice",
       "rifilatrice",
       "fonderia",
+      "tornioDisco",
       "rettifica",
+      "verniciaDisco",
+      "miscelatore",
       "pastiglie",
       "cottura",
-      "montaggio"
+      "smussatrice",
+      "fresaPinza",
+      "montaggioPinza",
+      "montaggio",
+      "collaudoFreni",
+      "imballoFreni"
     ],
     "inCasa": 1.15,
     "grezzoValore": 0.9,
@@ -472,38 +720,39 @@
       },
       "lamiera": {
         "prezzo": 7,
-        "livello": 6
+        "livello": 8
       },
       "vernice": {
         "prezzo": 4,
-        "livello": 9
+        "livello": 3
       },
       "lingotto": {
         "prezzo": 18,
-        "livello": 14
+        "livello": 10
       },
       "mescola": {
         "prezzo": 9,
-        "livello": 21
+        "livello": 14
       },
       "ghisa": {
         "prezzo": 12,
-        "livello": 35,
+        "livello": 42,
         "magazzino": "freni"
       },
       "ferodo": {
         "prezzo": 10,
-        "livello": 40,
+        "livello": 37,
+        "daMacchina": "miscelatore",
         "magazzino": "freni"
       },
       "grezzo": {
         "prezzo": 12,
-        "livello": 4,
+        "livello": 6,
         "daMacchina": "pressa"
       },
       "gommaGrezza": {
         "prezzo": 16,
-        "livello": 19,
+        "livello": 4,
         "daMacchina": "gommatrice"
       },
       "disco": {
@@ -520,14 +769,42 @@
       },
       "discoGrezzo": {
         "prezzo": 40,
-        "livello": 28,
-        "daMacchina": "fonderia",
+        "livello": 27,
+        "daMacchina": "tornioDisco",
         "magazzino": "freni"
       },
       "pastCruda": {
         "prezzo": 30,
-        "livello": 31,
+        "livello": 35,
         "daMacchina": "pastiglie",
+        "magazzino": "freni"
+      },
+      "pinza": {
+        "prezzo": 55,
+        "livello": 25,
+        "daMacchina": "montaggioPinza",
+        "magazzino": "freni"
+      },
+      "corpoPinza": {
+        "prezzo": 35,
+        "livello": 31,
+        "daMacchina": "fresaPinza",
+        "magazzino": "freni"
+      },
+      "discoFuso": {
+        "prezzo": 28,
+        "livello": 44,
+        "daMacchina": "fonderia",
+        "magazzino": "freni"
+      },
+      "polvere": {
+        "prezzo": 7,
+        "livello": 39,
+        "magazzino": "freni"
+      },
+      "alluminio": {
+        "prezzo": 20,
+        "livello": 46,
         "magazzino": "freni"
       }
     },
@@ -697,7 +974,32 @@
       ],
       "durataMax": 600,
       "recuperoMassimo": 900,
-      "tempoMano": { "smontagomme": 60, "equilibratrice": 40, "pressa": 20, "saldatrice": 20, "verniciatura": 30, "imballo": 20, "forno": 20, "tornio": 20, "gommatrice": 20, "rifilatrice": 20 },
+      "tempoMano": {
+        "smontagomme": 60,
+        "equilibratrice": 40,
+        "pressa": 20,
+        "saldatrice": 20,
+        "verniciatura": 30,
+        "imballo": 20,
+        "forno": 20,
+        "tornio": 20,
+        "gommatrice": 20,
+        "rifilatrice": 20,
+        "collaudo": 20,
+        "fonderia": 20,
+        "tornioDisco": 20,
+        "rettifica": 20,
+        "verniciaDisco": 30,
+        "miscelatore": 20,
+        "pastiglie": 25,
+        "cottura": 20,
+        "smussatrice": 20,
+        "fresaPinza": 25,
+        "montaggioPinza": 25,
+        "montaggio": 35,
+        "collaudoFreni": 20,
+        "imballoFreni": 20
+      },
       "paga": 2.5,
       "massimo": 5,
       "bancale": {
@@ -796,6 +1098,69 @@
           "peso": 1,
           "ruota": true,
           "verniciato": true
+        },
+        "collaudata": {
+          "strada": [
+            "smontagomme",
+            "equilibratrice",
+            "collaudo"
+          ],
+          "peso": 2,
+          "ruota": true
+        },
+        "disco": {
+          "strada": [
+            "fonderia",
+            "tornioDisco",
+            "rettifica"
+          ],
+          "peso": 2
+        },
+        "discoVern": {
+          "strada": [
+            "fonderia",
+            "tornioDisco",
+            "rettifica",
+            "verniciaDisco"
+          ],
+          "peso": 1
+        },
+        "pastFinita": {
+          "strada": [
+            "miscelatore",
+            "pastiglie",
+            "cottura",
+            "smussatrice"
+          ],
+          "peso": 2
+        },
+        "pinza": {
+          "strada": [
+            "fresaPinza",
+            "montaggioPinza"
+          ],
+          "peso": 2
+        },
+        "freno": {
+          "strada": [
+            "montaggio"
+          ],
+          "peso": 2
+        },
+        "frenoOk": {
+          "strada": [
+            "montaggio",
+            "collaudoFreni"
+          ],
+          "peso": 1
+        },
+        "frenoImballato": {
+          "strada": [
+            "montaggio",
+            "collaudoFreni",
+            "imballoFreni"
+          ],
+          "peso": 1
         }
       }
     },
@@ -890,13 +1255,48 @@
           }
         ],
         "livelli": [
-          { "prezzo": 0, "scorta": 30, "misura": 0, "tipi": [] },
-          { "prezzo": 3000, "scorta": 45, "misura": 1, "tipi": [] },
-          { "prezzo": 9000, "scorta": 60, "misura": 1, "tipi": [] },
-          { "prezzo": 21000, "scorta": 90, "misura": 2, "tipi": [] },
-          { "prezzo": 45000, "scorta": 120, "misura": 2, "tipi": [] },
-          { "prezzo": 90000, "scorta": 160, "misura": 2, "tipi": [] },
-          { "prezzo": 180000, "scorta": 220, "misura": 2, "tipi": [] }
+          {
+            "prezzo": 0,
+            "scorta": 30,
+            "misura": 0,
+            "tipi": []
+          },
+          {
+            "prezzo": 3000,
+            "scorta": 45,
+            "misura": 1,
+            "tipi": []
+          },
+          {
+            "prezzo": 9000,
+            "scorta": 60,
+            "misura": 1,
+            "tipi": []
+          },
+          {
+            "prezzo": 21000,
+            "scorta": 90,
+            "misura": 2,
+            "tipi": []
+          },
+          {
+            "prezzo": 45000,
+            "scorta": 120,
+            "misura": 2,
+            "tipi": []
+          },
+          {
+            "prezzo": 90000,
+            "scorta": 160,
+            "misura": 2,
+            "tipi": []
+          },
+          {
+            "prezzo": 180000,
+            "scorta": 220,
+            "misura": 2,
+            "tipi": []
+          }
         ]
       },
       "ufficio": {
@@ -1347,15 +1747,27 @@
         "livello": 3
       },
       {
-        "id": "saldatrice",
+        "id": "verniciatura",
         "tipo": "macchina",
-        "cosa": "saldatrice",
+        "cosa": "verniciatura",
+        "livello": 3
+      },
+      {
+        "id": "vernice",
+        "tipo": "materiale",
+        "cosa": "vernice",
+        "livello": 3
+      },
+      {
+        "id": "rifilatrice",
+        "tipo": "macchina",
+        "cosa": "rifilatrice",
         "livello": 4
       },
       {
-        "id": "grezzo",
+        "id": "gommaGrezza",
         "tipo": "materiale",
-        "cosa": "grezzo",
+        "cosa": "gommaGrezza",
         "livello": 4
       },
       {
@@ -1365,76 +1777,70 @@
         "livello": 5
       },
       {
+        "id": "saldatrice",
+        "tipo": "macchina",
+        "cosa": "saldatrice",
+        "livello": 6
+      },
+      {
+        "id": "grezzo",
+        "tipo": "materiale",
+        "cosa": "grezzo",
+        "livello": 6
+      },
+      {
         "id": "pressa",
         "tipo": "macchina",
         "cosa": "pressa",
-        "livello": 6
+        "livello": 8
       },
       {
         "id": "lamiera",
         "tipo": "materiale",
         "cosa": "lamiera",
-        "livello": 6
-      },
-      {
-        "id": "verniciatura",
-        "tipo": "macchina",
-        "cosa": "verniciatura",
-        "livello": 9
-      },
-      {
-        "id": "vernice",
-        "tipo": "materiale",
-        "cosa": "vernice",
-        "livello": 9
-      },
-      {
-        "id": "imballo",
-        "tipo": "macchina",
-        "cosa": "imballo",
-        "livello": 11
+        "livello": 8
       },
       {
         "id": "forno",
         "tipo": "macchina",
         "cosa": "forno",
-        "livello": 14
+        "livello": 10
       },
       {
         "id": "lingotto",
         "tipo": "materiale",
         "cosa": "lingotto",
-        "livello": 14
+        "livello": 10
       },
       {
         "id": "tornio",
         "tipo": "macchina",
         "cosa": "tornio",
-        "livello": 17
-      },
-      {
-        "id": "rifilatrice",
-        "tipo": "macchina",
-        "cosa": "rifilatrice",
-        "livello": 19
-      },
-      {
-        "id": "gommaGrezza",
-        "tipo": "materiale",
-        "cosa": "gommaGrezza",
-        "livello": 19
+        "livello": 12
       },
       {
         "id": "gommatrice",
         "tipo": "macchina",
         "cosa": "gommatrice",
-        "livello": 21
+        "livello": 14
       },
       {
         "id": "mescola",
         "tipo": "materiale",
         "cosa": "mescola",
-        "livello": 21
+        "livello": 14
+      },
+      {
+        "id": "collaudo",
+        "tipo": "macchina",
+        "cosa": "collaudo",
+        "livello": 16
+      },
+      {
+        "id": "imballo",
+        "tipo": "macchina",
+        "cosa": "imballo",
+        "livello": 18
       },
       {
         "id": "montaggio",
@@ -1449,55 +1855,140 @@
         "livello": 25
       },
       {
+        "id": "pastiglia",
+        "tipo": "materiale",
+        "cosa": "pastiglia",
+        "livello": 25
+      },
+      {
+        "id": "pinza",
+        "tipo": "materiale",
+        "cosa": "pinza",
+        "livello": 25
+      },
+      {
         "id": "rettifica",
         "tipo": "macchina",
         "cosa": "rettifica",
-        "livello": 28
+        "livello": 27
       },
       {
         "id": "discoGrezzo",
         "tipo": "materiale",
         "cosa": "discoGrezzo",
-        "livello": 28
+        "livello": 27
+      },
+      {
+        "id": "verniciaDisco",
+        "tipo": "macchina",
+        "cosa": "verniciaDisco",
+        "livello": 29
+      },
+      {
+        "id": "montaggioPinza",
+        "tipo": "macchina",
+        "cosa": "montaggioPinza",
+        "livello": 31
+      },
+      {
+        "id": "corpoPinza",
+        "tipo": "materiale",
+        "cosa": "corpoPinza",
+        "livello": 31
+      },
+      {
+        "id": "smussatrice",
+        "tipo": "macchina",
+        "cosa": "smussatrice",
+        "livello": 33
       },
       {
         "id": "cottura",
         "tipo": "macchina",
         "cosa": "cottura",
-        "livello": 31
+        "livello": 35
       },
       {
         "id": "pastCruda",
         "tipo": "materiale",
         "cosa": "pastCruda",
-        "livello": 31
-      },
-      {
-        "id": "fonderia",
-        "tipo": "macchina",
-        "cosa": "fonderia",
-        "livello": 35
-      },
-      {
-        "id": "ghisa",
-        "tipo": "materiale",
-        "cosa": "ghisa",
         "livello": 35
       },
       {
         "id": "pastiglie",
         "tipo": "macchina",
         "cosa": "pastiglie",
-        "livello": 40
+        "livello": 37
       },
       {
         "id": "ferodo",
         "tipo": "materiale",
         "cosa": "ferodo",
-        "livello": 40
+        "livello": 37
+      },
+      {
+        "id": "miscelatore",
+        "tipo": "macchina",
+        "cosa": "miscelatore",
+        "livello": 39
+      },
+      {
+        "id": "polvere",
+        "tipo": "materiale",
+        "cosa": "polvere",
+        "livello": 39
+      },
+      {
+        "id": "fonderia",
+        "tipo": "macchina",
+        "cosa": "fonderia",
+        "livello": 42
+      },
+      {
+        "id": "ghisa",
+        "tipo": "materiale",
+        "cosa": "ghisa",
+        "livello": 42
+      },
+      {
+        "id": "tornioDisco",
+        "tipo": "macchina",
+        "cosa": "tornioDisco",
+        "livello": 44
+      },
+      {
+        "id": "discoFuso",
+        "tipo": "materiale",
+        "cosa": "discoFuso",
+        "livello": 44
+      },
+      {
+        "id": "fresaPinza",
+        "tipo": "macchina",
+        "cosa": "fresaPinza",
+        "livello": 46
+      },
+      {
+        "id": "alluminio",
+        "tipo": "materiale",
+        "cosa": "alluminio",
+        "livello": 46
+      },
+      {
+        "id": "collaudoFreni",
+        "tipo": "macchina",
+        "cosa": "collaudoFreni",
+        "livello": 50
+      },
+      {
+        "id": "imballoFreni",
+        "tipo": "macchina",
+        "cosa": "imballoFreni",
+        "livello": 53
       }
     ],
     "tutorial": {
+      "paga": 2500,
       "premio": {
         "cerchio": 20,
         "gomma": 20
@@ -1511,6 +2002,12 @@
         "Poly Haven (CC0)",
         "Blender"
       ]
+    },
+    "pregiati": {
+      "discoVern": 0.1,
+      "pastFinita": 0.1,
+      "collaudata": 0.12,
+      "frenoOk": 0.12
     }
   },
   "mano": {

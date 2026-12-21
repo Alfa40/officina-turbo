@@ -56,6 +56,7 @@ a.carta b { position: absolute; left: 12px; bottom: 12px; background: var(--cart
 /* mano che mostra il gesto */
 #mano { position: fixed; left: 0; top: 0; width: 64px; height: 64px; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .25s; margin: -8px 0 0 -24px }
 #mano.si { opacity: 1 }
+body.tut #mano { z-index: 12 } /* nel tutorial la manina può indicare anche i tasti in alto */
 
 /* risultato */
 #fine { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 480px; background: var(--carta); border-radius: 28px 28px 0 0; padding: 20px 16px calc(18px + env(safe-area-inset-bottom));
@@ -170,7 +171,8 @@ button.riga:active { transform: scale(.97) }
 .conto.livello { flex: none; width: 64px; justify-content: center; position: relative; padding: 0 }
 .conto.livello svg { width: 40px; height: 40px }
 .conto.livello b { position: absolute; font-size: 16px }
-.conto.livello.nuovo::after { content: ''; position: absolute; top: 6px; right: 8px; width: 12px; height: 12px; border-radius: 50%; background: var(--forte); box-shadow: 0 0 0 2px var(--carta) }
+#scheda .schede button { position: relative }
+#scheda .schede button i { position: absolute; top: -5px; right: -3px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: #c8372d; color: #fff; font-style: normal; font-size: 13px; line-height: 22px; box-shadow: 0 0 0 2px var(--carta) }
 #liv-anello { transition: stroke-dashoffset .5s }
 .prezzo.chiuso { color: var(--piano); font-size: 15px; font-weight: 800 }
 .grande { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 34px; font-weight: 900; padding: 8px 0 14px }
@@ -207,6 +209,8 @@ button.riga:active { transform: scale(.97) }
 .barra { width: 100%; height: 64px; border-radius: 22px; background: var(--spento); color: var(--testo); font-size: 20px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 10px; transition: transform .1s }
 .barra:active { transform: scale(.97) }
 .barra svg { width: 30px; height: 30px }
+/* schermi bassi: i due tasti della ricompensa stanno tutti nella mezza finestra */
+@media (max-height: 700px) { .barre .barra { height: 50px } .barre .barra.forte { height: 58px } }
 .barra.forte { height: 72px; background: var(--forte); color: var(--su-forte); box-shadow: 0 4px 0 var(--forte-giu) }
 .coppia { display: flex; gap: 8px; flex: none }
 .coppia .tasto { min-width: 0; padding: 0 12px; flex: none }
@@ -218,6 +222,7 @@ button.riga:active { transform: scale(.97) }
 
 /* scheda tecnica del macchinario */
 .scheda-riga.tocca { cursor: pointer }
+@media (max-width: 380px) { .scheda-riga.tocca .nome b { font-size: 15px } .scheda-riga.tocca .tasto { min-width: 80px; padding: 0 8px } .scheda-riga.tocca { gap: 8px; padding-left: 8px } }
 .testa-tec { display: flex; gap: 8px; align-items: center }
 .testa-tec .scheda-riga { flex: 1; min-width: 0; min-height: 68px }
 .indietro { flex: none; width: 52px; height: 52px; padding: 0 }
@@ -239,6 +244,7 @@ button.riga:active { transform: scale(.97) }
 #tutorial { position: fixed; z-index: 11; left: 12px; right: 12px; top: calc(68px + env(safe-area-inset-top)); display: none; align-items: center; gap: 12px; background: var(--carta); color: var(--testo);
   border-radius: 20px; padding: 10px 14px; box-shadow: 0 3px 10px rgb(20 12 0 / .22); font-size: 16px; font-weight: 800; line-height: 20px }
 #tutorial.si { display: flex }
+#tutorial b[hidden] { display: none }
 #tutorial b { flex: none; min-width: 48px; height: 36px; border-radius: 18px; background: var(--forte); color: var(--su-forte); display: grid; place-items: center; font-size: 15px; padding: 0 8px }
 body.tut #avviso { top: calc(140px + env(safe-area-inset-top)) }
 .tut-qui { outline: 5px solid var(--forte); outline-offset: 3px; animation: tutPulsa 1s ease-in-out infinite }

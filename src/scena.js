@@ -11,6 +11,8 @@ const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder) // le forme dei 
 const immagini = new T.TextureLoader()
 const gradi = Math.PI / 180
 
+// parti dei macchinari che stanno in nodi a parte perché girano: si attaccano al corpo del macchinario
+export const PARTI = { collaudo: ['collaudo-ruota'], collaudoFreni: ['collaudoFreni-disco'] }
 export function creaScena(tela, op = {}) {
   const r = new T.WebGLRenderer({ canvas: tela, antialias: true, powerPreference: 'high-performance' })
   T.Texture.DEFAULT_ANISOTROPY = Math.min(8, r.capabilities.getMaxAnisotropy()) // le superfici viste di sbieco (pavimento, strisce, strada) restano nitide
@@ -279,6 +281,18 @@ export function creaScena(tela, op = {}) {
         pezzi[o.name] = new T.Group().add(o)
       }
     } catch { /* senza il file restano i modelli di zona-cose.glb */ }
+    // macchinari del collaudo, dei freni e della pinza (macchine_nuove.py) e i loro aspetti
+    for (const file of ['macchine-nuove.glb', 'aspetti-nuovi.glb']) {
+      try {
+        const nuovi = await gltf.loadAsync(`${CARTELLA}${file}`)
+        applicaColori(nuovi.scene)
+        for (const o of [...nuovi.scene.children]) {
+          if (file.startsWith('aspetti')) { aspetti.scene.add(o); continue }
+          ogniMaglia(o, (x) => { x.castShadow = x.receiveShadow = true })
+          pezzi[o.name] = new T.Group().add(o)
+        }
+      } catch (e) { console.warn(file, e) }
+    }
     // aspetti dei macchinari (livelli 5, 10, 15): un nodo "<macchinario>-<2|3|4>" per stadio, in un contenitore a parte
     const asp = {}
     for (const o of [...aspetti.scene.children]) {

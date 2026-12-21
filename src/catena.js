@@ -12,8 +12,10 @@ export function creaCatena(C) {
   // pezzo che esce, a partire da quello che entra (o dal materiale)
   function lavora(nome, dentro, altri = []) {
     const k = M[nome]
+    // i pezzi "migliorati" (disco verniciato, pastiglia smussata, ruota collaudata...) alzano il valore di ciò che si fa con loro
+    const plus = [dentro, ...altri].reduce((a, x) => a + (x ? (x.plus || 0) + (C.pregiati?.[x.stadio] || 0) : 0), 0) || undefined
     // la ruota fatta da un cerchio non saldato (grezzo della pressa o cerchio comprato) vale un po' meno: segno "grezzo"
-    if (dentro) return { stadio: k.esce, tipo: dentro.tipo, inCasa: dentro.inCasa, stelle: Math.min(dentro.stelle, ...altri.map((x) => x.stelle)), modello: dentro.modello, grezzo: dentro.grezzo || (nome === 'smontagomme' && dentro.stadio === 'grezzo') || undefined }
+    if (dentro) return { plus, stadio: k.esce, tipo: dentro.tipo, inCasa: dentro.inCasa, stelle: Math.min(dentro.stelle, ...altri.map((x) => x.stelle)), modello: dentro.modello, grezzo: dentro.grezzo || (nome === 'smontagomme' && dentro.stadio === 'grezzo') || undefined }
     // dal materiale: la smontagomme usa un cerchio comprato, gli altri fanno tutto in casa
     return { stadio: k.esce, tipo: ['colato', 'lega'].includes(k.esce) ? 'lega' : 'acciaio', inCasa: k.esce !== 'montata', stelle: 5, grezzo: nome === 'smontagomme' || undefined }
   }
@@ -25,7 +27,7 @@ export function creaCatena(C) {
     const primo = Math.min(...buone.map((x) => posto(x.nome)))
     return buone.filter((x) => posto(x.nome) === primo)
   }
-  const RUOTA = ['montata', 'equilibrata', 'imballata'] // stadi in cui il pezzo è già una ruota
+  const RUOTA = ['montata', 'equilibrata', 'collaudata', 'imballata'] // stadi in cui il pezzo è già una ruota
   const eRuota = (p) => RUOTA.includes(p.stadio)
   // il modello di ruota che la smontagomme fa: quello scelto, se è sbloccato e va bene col cerchio; se no città
   const modelloPer = (scelto, cerchio, livello) => {
@@ -38,7 +40,7 @@ export function creaCatena(C) {
     const casa = p.inCasa && eRuota(p) ? C.inCasa : 1
     const modello = eRuota(p) ? C.ruote[p.modello]?.valore ?? 1 : 1
     const grezzo = p.grezzo && eRuota(p) ? C.grezzoValore : 1
-    return Math.round(base * lega * casa * modello * grezzo * (C.stelle[p.stelle] ?? 1))
+    return Math.round(base * lega * casa * modello * grezzo * (1 + (p.plus || 0)) * (C.stelle[p.stelle] ?? 1))
   }
   // livello della fabbrica dai punti (ogni pezzo venduto dà punti)
   function livello(punti) {

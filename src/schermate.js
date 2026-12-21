@@ -41,7 +41,8 @@ export function creaSchermate(X) {
     for (const n of nomi) (gruppi[radice(n)] ??= []).push(n)
     return Object.values(gruppi).map((lista) => {
       lista.sort((a, b) => M[a].livello - M[b].livello || M[a].prezzo - M[b].prezzo) // in ordine di sblocco
-      const finale = lista.find((a) => !lista.some((b) => (M[b].entra || []).includes(M[a].esce))) || lista.at(-1)
+      // il nome del reparto lo dà il macchinario il cui prodotto non serve più a nessuno (nemmeno come materiale, vedi la gomma della rifilatrice)
+      const finale = lista.find((a) => !lista.some((b) => ingressi(M[b]).includes(M[a].esce))) || lista.at(-1)
       return { finale, lista, livello: M[lista[0]].livello }
     }).sort((a, b) => a.livello - b.livello)
   })()
@@ -76,6 +77,16 @@ export function creaSchermate(X) {
     return m.operaio.stato === 'lavora' ? ['', TX.ui.lavora] : ['', TX.ui.attende]
   }
 
+  // vendere cancella il macchinario: prima si chiede conferma, con il ricavo scritto
+  function confermaVendita(m) {
+    const v = X.valoreVendita(m)
+    const html = () => `<div class="grande">${X.moneta}<b>${X.corto(v)}</b></div><div class="barre"><button class="barra forte" data-az="si">${TX.vendita.tasto}</button><button class="barra" data-az="no">${TX.vendita.no}</button></div>`
+    FIN.apri({
+      chiave: `vendi${m.id}`, titolo: TX.macchine[m.nome],schede: [{ id: 'v', nome: TX.vendita.titolo, html }],
+      az: { si() { FIN.chiudi(); X.vendiMacchina(m) }, no() { macchina(m, 'opzioni') } }
+    })
+  }
+
   // ---------- macchinario: Info, Migliora, Opzioni ----------
   function macchina(m, scheda) {
     const k = C.macchine[m.nome]
@@ -94,7 +105,7 @@ export function creaSchermate(X) {
       const [cl, testo] = statoDi(m)
       const r = reali(m)
       const teorico = 60 / durata(m)
-      const da = k.entra.length ? k.entra.map(stadio).join(' / ') : [k.usa, ...[].concat(k.oppure || [])].filter(Boolean).map((x) => TX.materiali[x]).join(' / ')
+      const da = k.gruppi ? k.gruppi.map((g) => stadio(g.at(-1))).join(' + ') : k.entra.length ? k.entra.map(stadio).join(' / ') : [k.usa, ...[].concat(k.oppure || [])].filter(Boolean).map((x) => TX.materiali[x]).join(' / ')
       const mat = X.materialiPer(m).map((x) => barra(TX.materiali[x], (m.mat[x] || 0) / C.porta, `${m.mat[x] || 0} · ${G.mat[x] || 0}`, true)).join('')
       return `<div class="stato ${cl}"><i></i>${testo}</div>
         <div class="numeri">${tile(ICO.tempo, `${fmt(durata(m))} ${TX.ui.secondi}`, TX.ui.tempoPezzo)}${tile(ICO.ritmo, fmt(r), TX.ui.alMinuto)}
@@ -125,6 +136,8 @@ export function creaSchermate(X) {
         if (mod.length > 1) r.push(`<div class="titoletto">${TX.ui.modello}</div>` + mod.map(([q, v]) => `<button class="riga${q === scelto ? ' scelta' : ''}" data-az="modello" data-v="${q}">${X.iconaRuota(q)}
           <div class="nome"><b>${TX.ruote[q]}</b><span>${v.cerchio ? TX.soloLega : `x${String(v.valore).replace('.', ',')}`}</span></div></button>`).join(''))
       }
+      const no = X.nonSiVende(m)
+      r.push(riga('', TX.vendita.titolo, no || TX.vendita.info, no ? '' : X.tasto('vendi', TX.vendita.tasto)))
       return r.join('')
     }
     FIN.apri({
@@ -138,6 +151,7 @@ export function creaSchermate(X) {
         assumi() { if (!X.paga(C.operaio.prezzo)) return; X.assumi(m); X.salva(); macchina(m, 'migliora') },
         disegna() { FIN.chiudi(); X.modoNastro(true) },
         sposta() { FIN.chiudi(); X.solleva(m); X.aggiornaSegni() },
+        vendi() { confermaVendita(m) },
         modello(v) { m.modello = v; X.salva(); X.segna?.(`modello:${v}`); macchina(m, 'opzioni') }
       }
     })
@@ -434,7 +448,7 @@ export function creaSchermate(X) {
     const conVideo = async (ritiro, v, sch) => { if (!(await X.mostraPremio('doppio'))) return; const p = ritiro(v); if (p) preso(p, true, sch) }
     FIN.apri({
       chiave: 'bacheca', titolo: tt.titolo, scheda: scheda || (G.speciali.length ? 'ordini' : 'ob'),
-      schede: [{ id: 'ordini', nome: TX.scheda.ordini, html: ordiniHtml, vivo: true }, { id: 'ob', nome: tt.obiettivi, html: obiettivi, vivo: true }, { id: 'sf', nome: tt.sfide, html: sfide, vivo: true }],
+      schede: [{ id: 'ordini', nome: TX.scheda.ordini, html: ordiniHtml, vivo: true }, { id: 'ob', nome: tt.obiettivi, html: obiettivi, vivo: true, segno: () => OB.ob().filter((o) => o.pronto).length }, { id: 'sf', nome: tt.sfide, html: sfide, vivo: true, segno: () => ['g', 's'].reduce((a, k) => a + OB.sfide(k).filter((s) => s.pronto).length, 0) }],
       az: {
         accetta(id) { X.accettaOrdine(Number(id)) },
         continua() { X.continuaOrdine() },

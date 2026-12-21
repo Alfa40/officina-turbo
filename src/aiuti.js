@@ -71,7 +71,8 @@ export function creaMano(el, S) {
     passo(dt, percorso) {
       fermo += dt
       // gesto nuovo: compare un percorso, cambia forma o salta in un altro punto
-      const ora = percorso ? S.aSchermo(percorso[0]) : null
+      const sch = (p) => p.schermo || S.aSchermo(p) // un punto della scena o dello schermo
+      const ora = percorso ? sch(percorso[0]) : null
       if (ora && (!prima || percorso.length !== lunghezza || Math.hypot(ora.x - prima.x, ora.y - prima.y) > 60)) {
         vista = false
         t = 0
@@ -83,8 +84,8 @@ export function creaMano(el, S) {
       el.classList.add('si')
       const q = piano(limita((t - 0.15) / 0.65, 0, 1)) * (percorso.length - 1)
       const i = Math.min(percorso.length - 2, Math.floor(q))
-      const a = S.aSchermo(percorso[i])
-      const b = S.aSchermo(percorso[i + 1])
+      const a = sch(percorso[i])
+      const b = sch(percorso[i + 1])
       const preme = t > 0.1 && t < 0.88 ? 0.86 : 1
       el.style.transform = `translate(${a.x + (b.x - a.x) * (q - i)}px, ${a.y + (b.y - a.y) * (q - i)}px) scale(${preme})`
     }

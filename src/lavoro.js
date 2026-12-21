@@ -8,9 +8,10 @@ import { sveglia, suona } from './suoni.js'
 import { creaMano, creaMovimenti, limita, piano } from './aiuti.js'
 import { creaGestiVista } from './gesti-vista.js'
 import { varianteTieni, varianteSegui, varianteAggancio } from './varia.js'
+import { PARTI } from './scena.js'
 
 const $ = (q) => document.querySelector(q)
-export const N_PASSI = { pressa: 2, saldatrice: 1, verniciatura: 1, imballo: 2, forno: 2, tornio: 1, gommatrice: 2, rifilatrice: 1, fonderia: 2, rettifica: 1, pastiglie: 2, cottura: 2, montaggio: 3 } // passi di ogni macchinario (per la barra)
+export const N_PASSI = { pressa: 2, saldatrice: 1, verniciatura: 1, imballo: 2, forno: 2, tornio: 1, gommatrice: 2, rifilatrice: 1, fonderia: 2, rettifica: 1, pastiglie: 2, cottura: 2, montaggio: 4, collaudo: 2, tornioDisco: 2, verniciaDisco: 1, miscelatore: 2, smussatrice: 1, fresaPinza: 2, montaggioPinza: 2, collaudoFreni: 2, imballoFreni: 2 } // passi di ogni macchinario (per la barra)
 // Il lavoro a mano nei macchinari come pezzo della scena unica (mano.js).
 // ctx: { S (scena con gruppo proprio), amb ({ Z }), opz: { stazioni:[{nome,id}], min }, base, ultimo, votiPrima, segnale, nascondiAiuto, avanti(voti), consegna(n) }
 export async function creaLavoro(ctx) {
@@ -30,6 +31,7 @@ let NOME_ORA = NOME
 let st = 0 // macchinario attuale della catena
 let base = 0 // passi già fatti nei macchinari prima
 const rams = []
+const corpi = [] // i macchinari in scena, uno per stazione
 const P = (x, y, z) => V(H.posto[0] + OFF + x * SCALA, H.posto[1] + y * SCALA, z * SCALA) // punto del macchinario
 let sole = null
 let versoSole = null
@@ -180,8 +182,9 @@ function copri(o) {
   let prima = null
   const colori = o.colori.map((c) => new T.Color(c))
   const parte = new T.Color()
-  const tinta = (q) => o.oggetto.traverse((x) => { if (x.isMesh && /cerchio/.test(x.material.name)) x.material.color.copy(parte).lerp(colori[strato], q) })
-  o.oggetto.traverse((x) => { if (x.isMesh && /cerchio/.test(x.material.name)) { x.material = x.material.clone(); parte.copy(x.material.color) } })
+  const quale = o.materiale || /cerchio/ // il materiale che si vernicia
+  const tinta = (q) => o.oggetto.traverse((x) => { if (x.isMesh && quale.test(x.material.name)) x.material.color.copy(parte).lerp(colori[strato], q) })
+  o.oggetto.traverse((x) => { if (x.isMesh && quale.test(x.material.name)) { x.material = x.material.clone(); parte.copy(x.material.color) } })
   const pieno = () => celle.filter((c) => c.v >= 1).length / celle.length
   return {
     vista: o.vista,
@@ -358,20 +361,95 @@ function passiDi(nome) {
       () => { S.scena.remove(cruda); return tieni({ dove: sportello, vista: vicino(sportello, 1.3), effetto(v) { if (v > 0.6 && !cotta) { cotta = pezzo('pastiglia-cotta', vassoio); suona.metallo?.() } } }) }
     ]
   }
-  if (nome === 'montaggio') { // disco sul piatto, pinza sul disco, poi i bulloni
+  if (nome === 'montaggio') { // disco sul piatto, i bulloni, la pinza sul disco, poi si stringe tenendo premuto
     const piatto = P(-0.4, -0.15, 0.85)
     const disco = pezzo('disco-rettificato', P(0.35, -0.5, 0).setY(piatto.y))
     const pinza = pezzo('pinza-freno', P(0.75, -0.5, 0).setY(piatto.y))
+    let finito = null
     return [
       () => trascina({ oggetto: disco, a: piatto.clone(), vista: vicino(P(0.0, -0.35, 0.9), 2.8) }),
+      () => { const alto = piatto.y + 0.05; return tocca({ punti: [0, 2.1, 4.2].map((a) => new T.Vector3(piatto.x + Math.cos(a) * 0.09, alto, piatto.z + Math.sin(a) * 0.09)), vista: vicino(piatto, 0.9) }) },
       () => trascina({ oggetto: pinza, a: piatto.clone().add(new T.Vector3(0.15, 0, 0)), vista: vicino(P(0.15, -0.35, 0.9), 2.6) }),
+      () => tieni({ dove: piatto.clone().add(new T.Vector3(0.1, 0.05, 0)), vista: vicino(piatto, 1.2), effetto(v) {
+        if (v > 0.5 && !finito) { S.scena.remove(disco); S.scena.remove(pinza); finito = pezzo('freno-finito', piatto); suona.metallo?.() }
+      } })
+    ]
+  }
+  if (nome === 'collaudo') { // la ruota sul banco, poi si fa girare tenendo premuto il tasto
+    const c = P(0.08, -0.095, 0.96)
+    const fissa = corpi[st].getObjectByName('collaudo-ruota')
+    if (fissa) fissa.visible = false
+    const ruota = pezzo('ruota-pila', P(-0.6, -0.115, 0).setY(c.y))
+    return [
+      () => trascina({ oggetto: ruota, a: c.clone(), vista: vicino(P(-0.25, -0.1, 0.95), 2.2) }),
+      () => { S.scena.remove(ruota); if (fissa) fissa.visible = true; return tieni({ dove: P(0.494, -0.434, 0.915), vista: vicino(P(0.15, -0.2, 0.98), 1.8), effetto(v, dt) { if (fissa) fissa.rotation.y += v * dt * 14 } }) }
+    ]
+  }
+  if (nome === 'tornioDisco') { // il disco fuso sul mandrino, poi l'utensile: si segue la linea avanti e indietro
+    const c = P(0.11, 0.12, 1.08)
+    const disco = pezzo('disco-fuso', P(-0.71, -0.04, 0).setY(c.y))
+    const h = c.y + 0.02
+    return [
+      () => trascina({ oggetto: disco, a: c.clone(), vista: vicino(P(-0.3, 0, 1.0), 2.4) }),
       () => {
-        S.scena.remove(disco)
-        S.scena.remove(pinza)
-        pezzo('freno-finito', piatto)
-        const alto = piatto.y + 0.05
-        return tocca({ punti: [0, 2.1, 4.2].map((a) => new T.Vector3(piatto.x + Math.cos(a) * 0.09, alto, piatto.z + Math.sin(a) * 0.09)), vista: vicino(piatto, 0.9) })
+        disco.rotation.z = Math.PI / 2
+        return segui({ punti: [[0, -0.22], [0.1, -0.06], [-0.02, 0.06], [0.1, 0.2]].map(([x, y]) => P(0.15 + x, y, 0).setY(h)), h, vista: { ...vicino(c, 1.1), su: 56 }, scia: (p, q) => { disco.rotation.x = q * 40; truciolo(p, q) } })
       }
+    ]
+  }
+  if (nome === 'verniciaDisco') { // si passa il dito sul disco, due mani di vernice
+    const c = P(-0.125, 0.095, 1.14)
+    const o = pezzo('disco-rettificato', c)
+    return [() => copri({ oggetto: o, materiale: /./, centro: c, r: 0.21, h: c.y + 0.05, colori: ['#6d727a', '#383b41'], vista: { ...vicino(c, 1.0), su: 38 } })]
+  }
+  if (nome === 'miscelatore') { // le polveri nella vasca, poi si mescola girando
+    const c = P(0.15, 0.09, 0.81)
+    const sacco = pezzo('polvere-pila', P(-0.67, -0.09, 0).setY(c.y))
+    const h = P(0, 0, 1.15).y
+    return [
+      () => trascina({ oggetto: sacco, a: c.clone(), vista: vicino(P(-0.3, 0, 0.9), 2.4) }),
+      () => { S.scena.remove(sacco); return segui({ punti: cerchio(c.clone().setY(h), 0.24), chiusa: true, giri: 3, h, vista: { ...vicino(c, 1.2), su: 62 }, scia: (p) => { if (Math.random() < 0.5) truciolo(p) } }) }
+    ]
+  }
+  if (nome === 'smussatrice') { // la pastiglia scorre sotto le mole
+    const c = P(0.17, -0.103, 0.85)
+    const past = pezzo('pastiglia-cotta', c.clone().add(new T.Vector3(-0.3 * SCALA, 0, 0)))
+    const h = c.y + 0.08
+    return [() => segui({ punti: [c.clone().add(new T.Vector3(-0.3 * SCALA, 0, 0)).setY(h), c.clone().add(new T.Vector3(0.3 * SCALA, 0, 0)).setY(h)], h, vista: { ...vicino(c, 1.3), su: 56 }, scia: (p) => { past.position.x = p.x; scintille(p) } })]
+  }
+  if (nome === 'fresaPinza') { // il blocco di alluminio nella fresa, poi si segue il contorno
+    const c = P(0.205, 0.054, 0.96)
+    const blocco = pezzo('alluminio-pila', P(-0.675, -0.046, 0).setY(c.y))
+    const h = c.y + 0.1
+    let grezzo = null
+    return [
+      () => trascina({ oggetto: blocco, a: c.clone(), vista: vicino(P(-0.25, -0.2, 0.95), 2.3) }),
+      () => segui({ punti: [[-0.14, -0.11], [0.14, -0.11], [0.14, 0.11], [-0.14, 0.11]].map(([x, z]) => new T.Vector3(c.x + x, h, c.z + z)), chiusa: true, h, vista: { ...vicino(c, 1.0), su: 48 }, scia: (p, q) => { truciolo(p, q); if (q > 0.6 && !grezzo) { S.scena.remove(blocco); grezzo = pezzo('corpo-pinza', c) } } })
+    ]
+  }
+  if (nome === 'montaggioPinza') { // il corpo sul banco sotto la pressa, poi le viti
+    const c = P(0.525, -0.075, 0.97)
+    const corpo = pezzo('corpo-pinza', P(-0.725, -0.135, 0).setY(c.y))
+    return [
+      () => trascina({ oggetto: corpo, a: c.clone(), vista: vicino(P(-0.1, -0.2, 0.95), 2.4) }),
+      () => { const alto = c.y + 0.12; return tocca({ punti: [[0, -0.08], [-0.05, 0.05], [0.05, 0.05]].map(([x, z]) => new T.Vector3(c.x + x, alto, c.z + z)), vista: vicino(c, 0.9) }) }
+    ]
+  }
+  if (nome === 'collaudoFreni') { // si frena tenendo premuto (il disco rallenta), poi si controllano tre punti
+    const perno = P(0.55, -0.036, 0.68)
+    const disco = corpi[st].getObjectByName('collaudoFreni-disco')
+    return [
+      () => tieni({ dove: P(0.788, -0.577, 0.925), vista: vicino(P(0.6, -0.25, 0.8), 1.7), effetto(v, dt) { if (disco) disco.rotation.x += (1.1 - v) * dt * 14 } }),
+      () => tocca({ punti: [[0, 0.2], [-0.19, 0.06], [-0.12, 0.17]].map(([y, z]) => P(0.6, -0.036 + y, 0.68 + z)), vista: vicino(perno, 1.0) })
+    ]
+  }
+  if (nome === 'imballoFreni') { // il freno nella scatola, poi il nastro
+    const c = P(-0.075, 0.021, 0.77)
+    const freno = pezzo('freno-finito', P(-0.725, -0.059, 0).setY(c.y))
+    const h = c.y + 0.16
+    return [
+      () => trascina({ oggetto: freno, a: c.clone(), vista: vicino(P(-0.35, 0, 0.85), 2.0) }),
+      () => { S.scena.remove(freno); pezzo('freno-scatola', c); return segui({ punti: [c.clone().add(new T.Vector3(-0.24, 0, 0)).setY(h), c.clone().add(new T.Vector3(0.24, 0, 0)).setY(h)], h, vista: { ...vicino(c, 1.1), su: 56 }, scia: (p) => nastro(p) }) }
     ]
   }
   if (nome === 'rifilatrice') { // la lama gira intorno alla gomma stampata e toglie le bave: si segue il bordo, a più giri
@@ -472,7 +550,7 @@ function fine(voto) {
   else setTimeout(() => ctx.avanti(voti.filter((v) => v != null)), 500) // la catena continua in un altro ambiente
 }
 // il pezzo finito vola dal macchinario che ha finito a quello dopo, con la camera che guarda tutto il percorso
-const PEZZO_VOLO = { imballo: 'scatola-pila', gommatrice: 'gomma-grezza-pila', rifilatrice: 'gomma-pila', fonderia: 'disco-grezzo', rettifica: 'disco-rettificato', pastiglie: 'pastiglia-cruda', cottura: 'pastiglia-cotta', montaggio: 'freno-finito' }
+const PEZZO_VOLO = { imballo: 'scatola-pila', gommatrice: 'gomma-grezza-pila', rifilatrice: 'gomma-pila', fonderia: 'disco-fuso', tornioDisco: 'disco-grezzo', rettifica: 'disco-rettificato', verniciaDisco: 'disco-verniciato', miscelatore: 'ferodo-pila', smussatrice: 'pastiglia-finita', fresaPinza: 'corpo-pinza', montaggioPinza: 'pinza-freno', collaudo: 'ruota-pila', collaudoFreni: 'freno-finito', imballoFreni: 'freno-scatola', pastiglie: 'pastiglia-cruda', cottura: 'pastiglia-cotta', montaggio: 'freno-finito' }
 async function passaAlDopo() {
   const nome = PEZZO_VOLO[NOME_ORA] || 'cerchio-pila'
   const da = P(0, 0, 0.95)
@@ -591,6 +669,8 @@ S.scena.add(sole, sole.target)
 STAZIONI.forEach((s, i) => {
   const corpo = Z.pezzi[s.nome].clone()
   rams[i] = null
+  corpi[i] = corpo
+  for (const g of PARTI[s.nome] || []) if (Z.pezzi[g]) corpo.add(Z.pezzi[g].clone())
   if (s.nome === 'pressa') { rams[i] = Z.pezzi['pressa-ram']?.clone() || null; if (rams[i]) corpo.add(rams[i]) }
   corpo.scale.setScalar(C.macchine[s.nome].scala)
   corpo.position.copy(V(H.posto[0] + spostaX(i), H.posto[1]))

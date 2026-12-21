@@ -76,7 +76,15 @@ export function creaBacheca({ scena, V, bacheca, quanti = 3, scala = 2 }) {
     else if (tipo === 'verniciato') { c(56, '#e8a056'); buchi('#b86a28'); c(12, '#b86a28') }
     else if (tipo === 'lega') { c(56, '#e4e8ec'); raggi('#9aa1a8'); c(12, '#9aa1a8') }
     else if (tipo === 'gomma') { c(56, '#34343a'); c(26, '#232327') }
-    else { // imballata, completa: una scatola con la ruota dentro
+    else if (tipo === 'collaudata') { ruota(); g.strokeStyle = '#3f9b57'; g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.moveTo(104, 118); g.lineTo(118, 132); g.lineTo(142, 104); g.stroke() }
+    else if (tipo === 'disco' || tipo === 'discoVern') { c(56, tipo === 'disco' ? '#b9bfc6' : '#4a4e55'); c(24, '#6b7178'); c(8, '#e4e8ec') }
+    else if (tipo === 'pastFinita') { g.fillStyle = '#4a4a50'; g.beginPath(); g.moveTo(28, 62); g.quadraticCurveTo(80, 28, 132, 62); g.lineTo(122, 112); g.quadraticCurveTo(80, 94, 38, 112); g.fill() }
+    else if (tipo === 'pinza' || tipo === 'freno' || tipo === 'frenoOk') {
+      if (tipo !== 'pinza') { c(56, '#b9bfc6'); c(22, '#6b7178') }
+      g.strokeStyle = '#d9534a'; g.lineWidth = 26; g.lineCap = 'round'; g.beginPath(); g.arc(80, 78, 46, -1.1, 1.1); g.stroke()
+      if (tipo === 'frenoOk') { g.strokeStyle = '#3f9b57'; g.lineWidth = 12; g.beginPath(); g.moveTo(104, 118); g.lineTo(118, 132); g.lineTo(142, 104); g.stroke() }
+    }
+    else { // imballata, completa, frenoImballato: una scatola con la ruota dentro
       g.fillStyle = '#cfa66a'; g.beginPath(); g.roundRect(26, 26, 108, 100, 12); g.fill()
       g.fillStyle = '#b8905a'; g.beginPath(); g.roundRect(26, 26, 108, 30, 12); g.fill()
       g.fillStyle = '#e8c880'; g.fillRect(68, 26, 24, 56)
