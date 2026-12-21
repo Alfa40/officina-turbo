@@ -24,11 +24,12 @@ export function creaTutorial({ G, C, TX, lavorano, avviso, suona, salva, conti, 
     { id: 'compra2', fatto: () => G.tutFatto || ha('equilibratrice'), mira: { mondo: 'ufficio', dom: ['[data-az=compra][data-v=equilibratrice]', '[data-az=tecnica][data-v=equilibratrice]'] }, tocco: ['ufficio'], az: ['tecnica', 'indietro', 'compra', 'reparto'], solo: 'equilibratrice', entra: () => { G.guida = 3; servono(C.macchine.equilibratrice.prezzo)() } },
     { id: 'posa2', testo: 'posa', indietro: () => !G.tutFatto && !G.su && !ha('equilibratrice'),fatto: () => G.tutFatto || (ha('equilibratrice') && !G.su), mira: { dom: ['#conferma'] }, tocco: [], az: [] },
     { id: 'operaio2', fatto: () => G.tutFatto || !!lavorano().find((m) => m.nome === 'equilibratrice')?.operaio, mira: { mondo: 'equilibratrice', dom: ['[data-az=assumi]'] }, tocco: ['macchina'], az: ['assumi'], scheda: 'migliora', entra: servono(C.operaio.prezzo) },
-    // per finire: cosa c'è ancora, una frase e la manina; si va avanti toccando la striscia
-    { id: 'finale0', avanti: true, fatto: () => flag().finale0, mira: { dito: '#livello', dom: ['#livello'] }, tocco: [], az: [] },
-    { id: 'finale1', avanti: true, fatto: () => flag().finale1, mira: { mondo: 'macchina' }, tocco: [], az: [] },
-    { id: 'finale2', avanti: true, fatto: () => flag().finale2, mira: { mondo: 'ufficio' }, tocco: [], az: [] },
-    { id: 'finale3', avanti: true, fatto: () => flag().finale3, mira: { mondo: 'equilibratrice' }, tocco: [], az: [] }
+    // per finire: cosa c'è ancora, una frase e la manina; si va avanti toccando la striscia. Qui non si blocca più niente
+    { id: 'finale0', avanti: true, fatto: () => flag().finale0, mira: { dito: '#livello', dom: ['#livello'] } },
+    { id: 'finale1', avanti: true, fatto: () => flag().finale1, mira: { mondo: 'macchina', dom: ['[data-az=migliora]', '[data-scheda=migliora]'] }, scheda: 'migliora' },
+    // la vendita subito dopo i miglioramenti
+    { id: 'finale3', avanti: true, fatto: () => flag().finale3, mira: { mondo: 'equilibratrice', dom: ['[data-az=vendi]', '[data-scheda=opzioni]'] }, scheda: 'opzioni' },
+    { id: 'finale2', avanti: true, fatto: () => flag().finale2, mira: { mondo: 'ufficio' } }
   ]
   // mini tutorial del nastro: parte da solo quando il nastro si sblocca (e ci sono due macchinari), dopo il tutorial dell'inizio
   const NASTRO = [
@@ -43,6 +44,7 @@ export function creaTutorial({ G, C, TX, lavorano, avviso, suona, salva, conti, 
   const lista = () => (attivo() ? PASSI : NASTRO)
   const indice = () => (attivo() ? G.tut : G.tutN)
   const bloccante = () => (attivo() || nastroAttivo() ? lista()[indice()] : null)
+  const vieta = () => { const p = bloccante(); return p && !p.avanti ? p : null } // nei passi da leggere (OK) si tocca tutto
   // suggerimenti che non bloccano: una manina per ogni novità sbloccata (macchinario, materiale, ruota), una alla volta, in ordine
   const SUG = () => C.suggerimenti || []
   const ruotaMacchina = () => lavorano().find((m) => m.nome === 'smontagomme')
@@ -84,6 +86,7 @@ export function creaTutorial({ G, C, TX, lavorano, avviso, suona, salva, conti, 
     el.querySelector('span').textContent = p.sug ? p.testo : TX.tutorial[p.testo || p.id]
     el.onclick = p.sug ? () => { if (!G.sug.includes(p.id)) G.sug.push(p.id); salva(); aggiorna() } // un tocco sulla striscia chiude il suggerimento
       : p.avanti ? () => { suona.tac(); flag()[p.id] = true; aggiorna() } : null
+    el.classList.toggle('avanti', !!p.avanti)
     el.classList.add('si')
   }
   // contorno sul tasto da toccare (il primo che esiste fra quelli del passo)
@@ -169,9 +172,9 @@ export function creaTutorial({ G, C, TX, lavorano, avviso, suona, salva, conti, 
     segna(k) { if (attivo() || nastroAttivo()) { flag()[k] = true; aggiorna() } segnaSug(k) },
     scheda: (m) => bloccante()?.scheda || (passoSug()?.scheda && m?.nome === 'smontagomme' ? passoSug().scheda : undefined),
     // si può toccare questa cosa della scena?
-    puoTocco(d) { const p = bloccante(); return !p || p.tocco.includes(chiaveTocco(d)) },
-    puoTieni() { const p = bloccante(); return !p || !!p.tieni },
-    puoAz(az, v) { const p = bloccante(); return !p || IMPOSTAZIONI.includes(az) || (p.az.includes(az) && !(p.solo && (az === 'compra' || az === 'tecnica') && v !== p.solo)) }, // i tasti delle impostazioni (anche Cancella progresso) valgono sempre
+    puoTocco(d) { const p = vieta(); return !p || p.tocco.includes(chiaveTocco(d)) },
+    puoTieni() { const p = vieta(); return !p || !!p.tieni },
+    puoAz(az, v) { const p = vieta(); return !p || IMPOSTAZIONI.includes(az) || (p.az.includes(az) && !(p.solo && (az === 'compra' || az === 'tecnica') && v !== p.solo)) }, // i tasti delle impostazioni (anche Cancella progresso) valgono sempre
     chiaveTocco
   }
 }

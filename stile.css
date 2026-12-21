@@ -247,7 +247,10 @@ button.riga:active { transform: scale(.97) }
 @keyframes tutEntra { from { transform: translateY(-10px) scale(.96); opacity: 0 } }
 #tutorial b[hidden] { display: none }
 #tutorial b { flex: none; min-width: 52px; height: 44px; border-radius: 22px; background: var(--forte); color: var(--su-forte); display: grid; place-items: center; font-size: 18px; padding: 0 8px }
-body.tut #avviso { top: calc(176px + env(safe-area-inset-top)) }
+#tutorial.avanti { flex-wrap: wrap; justify-content: flex-end; row-gap: 8px } /* OK sotto la frase, in fondo */
+#tutorial.avanti span { width: 100% }
+#tutorial.avanti b { order: 1; min-width: 104px }
+body.tut #avviso { top: calc(230px + env(safe-area-inset-top)) }
 .tut-qui { outline: 5px solid var(--forte); outline-offset: 3px; animation: tutPulsa 1s ease-in-out infinite }
 @keyframes tutPulsa { 50% { transform: scale(1.05) } }
 
