@@ -293,7 +293,7 @@
       },
       "imballo": {
         "misura": "medio",
-        "prezzo": 25000,
+        "prezzo": 21000,
         "tempo": 3.5,
         "scala": 1.15,
         "livello": 18,
@@ -306,20 +306,20 @@
       },
       "forno": {
         "misura": "medio",
-        "prezzo": 12000,
+        "prezzo": 9000,
         "tempo": 10,
         "scala": 1.15,
-        "livello": 9,
+        "livello": 8,
         "entra": [],
         "usa": "lingotto",
         "esce": "colato"
       },
       "tornio": {
         "misura": "medio",
-        "prezzo": 9000,
+        "prezzo": 12000,
         "tempo": 9,
         "scala": 1.15,
-        "livello": 8,
+        "livello": 9,
         "entra": [
           "colato"
         ],
@@ -421,6 +421,7 @@
         "tempo": 4,
         "scala": 1.1,
         "livello": 3,
+        "oppure": "gommaGrezza",
         "entra": [
           "gommaGrezza"
         ],
@@ -733,7 +734,7 @@
       },
       "lingotto": {
         "prezzo": 18,
-        "livello": 9
+        "livello": 8
       },
       "mescola": {
         "prezzo": 9,
@@ -757,7 +758,7 @@
       },
       "gommaGrezza": {
         "prezzo": 16,
-        "livello": 10,
+        "livello": 3,
         "daMacchina": "gommatrice"
       },
       "disco": {
@@ -1776,7 +1777,7 @@
         "id": "gommaGrezza",
         "tipo": "materiale",
         "cosa": "gommaGrezza",
-        "livello": 10
+        "livello": 3
       },
       {
         "id": "riordino",
@@ -1812,19 +1813,19 @@
         "id": "forno",
         "tipo": "macchina",
         "cosa": "forno",
-        "livello": 9
+        "livello": 8
       },
       {
         "id": "lingotto",
         "tipo": "materiale",
         "cosa": "lingotto",
-        "livello": 9
+        "livello": 8
       },
       {
         "id": "tornio",
         "tipo": "macchina",
         "cosa": "tornio",
-        "livello": 8
+        "livello": 9
       },
       {
         "id": "gommatrice",

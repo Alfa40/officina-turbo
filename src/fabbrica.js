@@ -2445,11 +2445,13 @@ function mettiPerProva({ metti, guarda, liv }) {
   // terreni prima: servono per sapere dove sta lo spazio libero. Un macchinario di un altro luogo (es. i freni) si prova nel suo luogo
   const luogoProva = luogoDelReparto(metti[0])
   const terreniPrima = [...new Set(metti.map((n) => TERRENO_DI[n]).filter(Boolean))].filter((id) => !G.terreni[id])
+  if (terreniPrima.some((id) => /^f/.test(id)) && !G.terreni.f1) terreniPrima.push('f1') // come nel gioco vero: i freni partono dal centrale f1, che ha il magazzino dei freni
   if (terreniPrima.length || luogoProva !== G.luogo) {
     G.luogo = luogoProva
     for (const id of terreniPrima) G.terreni[id] = true
     preparaGriglia()
     applicaTerreni()
+    creaEdifici()
   }
   occupa()
   const lib = puntoLibero({ x: v0.x, y: -v0.z })
@@ -2473,6 +2475,18 @@ function mettiPerProva({ metti, guarda, liv }) {
     aggiornaMacchina(m, true)
     scendi(m)
     if (!m.operaio) assumi(m)
+    // se il davanti del macchinario guarda un muro l'operaio non può uscire: nella prova si gira come farebbe il giocatore
+    const k = C.macchine[nome]
+    const mag = magDi([k.usa, ...oppureDi(k)].find((x) => x && C.materiali[x]) || 'cerchio') || ED.magazzino
+    for (let g = 0; g < 3 && mag?.lavoratore && !cammino(m.lavoratore, mag.lavoratore); g++) {
+      m.su = true
+      occupa()
+      gira(m)
+      if (!valida(m)) gira(m)
+      m.su = false
+      occupa()
+      aggiornaMacchina(m, true)
+    }
   })
   rifaiMagazzino()
   aggiornaSegni()
@@ -2520,6 +2534,66 @@ function riempiPerProva() {
     const m = G.macchine.find((x) => x.nome === guarda)
     S.inquadra(m ? { ...C.vista, guarda: [m.g.position.x, 0, m.g.position.z], largo: 8, alto: 8 } : C.vista)
   }, 600)
+}
+// solo nelle partite di prova: per ogni capannone, quanti quadretti liberi ci sono e quanti ci si arriva a piedi dai magazzini
+// (se un capannone fosse chiuso, i macchinari messi li' resterebbero fermi: "Strada chiusa")
+function analisiStrade() {
+  for (const t of Object.keys(C.terreno)) G.terreni[t] = true
+  G.luogo = 1
+  preparaGriglia()
+  applicaTerreni()
+  creaEdifici()
+  rifaiMagazzino()
+  occupa()
+  const out = []
+  const sorgenti = [['magazzino', ED.magazzino], ['magazzinoFreni', ED.magazzinoFreni]].filter(([, m]) => m)
+  for (const [nome, mag] of sorgenti) {
+    const [si, sj] = cellaDi(mag.lavoratore)
+    const visti = new Uint8Array(GW * GH)
+    const coda = [[si, sj]]
+    visti[chiave(si, sj)] = 1
+    for (let h = 0; h < coda.length; h++) {
+      const [i, j] = coda[h]
+      for (const [di, dj] of VICINI) {
+        const a = i + di
+        const b = j + dj
+        if (!dentro(a, b) || visti[chiave(a, b)] || passa[chiave(a, b)] !== 1) continue
+        visti[chiave(a, b)] = 1
+        coda.push([a, b])
+      }
+    }
+    const aree = [['capannone', Z.misure.capannone && [Z.misure.capannone.x0, Z.misure.capannone.y0, Z.misure.capannone.x1, Z.misure.capannone.y1]]]
+    for (const t of Z.misure.terreni) if (t.luogo === G.luogo) aree.push([t.id, t.r], [t.id + '-passaggio', t.passaggio])
+    for (const [id, r] of aree) {
+      if (!r) continue
+      let liberi = 0
+      let arrivo = 0
+      for (let j = 0; j < GH; j++) {
+        for (let i = 0; i < GW; i++) {
+          const p = centroCella(i, j)
+          if (p.x < r[0] || p.x > r[2] || p.y < r[1] || p.y > r[3] || occ[chiave(i, j)] !== 0) continue
+          liberi++
+          if (visti[chiave(i, j)]) arrivo++
+        }
+      }
+      out.push({ da: nome, zona: id, liberi, arrivo })
+    }
+  }
+  return out
+}
+// solo nelle partite di prova: perche' un macchinario non trova la strada verso il suo magazzino
+function diagnosiStrada(nome) {
+  const m = G.macchine.find((x) => x.nome === nome)
+  if (!m) return 'macchinario non trovato'
+  const k = C.macchine[nome]
+  const mat = [k.usa, ...oppureDi(k)].find((x) => x && C.materiali[x]) || 'cerchio'
+  const mag = magDi(mat) || ED.magazzino
+  const [i, j] = cellaDi(m.lavoratore)
+  const [mi, mj] = cellaDi(mag.lavoratore)
+  const cella = (a, b) => (dentro(a, b) ? `${occ[chiave(a, b)]}/${passa[chiave(a, b)]}` : 'fuori')
+  const vic = VICINI.map(([a, b]) => cella(i + a, j + b)).join(' ')
+  const vicMag = VICINI.map(([a, b]) => cella(mi + a, mj + b)).join(' ')
+  return `${nome} usa ${mat} magazzino ${mag.nome}: andata ${!!cammino(m.lavoratore, mag.lavoratore)} cella ${[i, j]} ${cella(i, j)} vicini ${vic} | magazzino cella ${[mi, mj]} ${cella(mi, mj)} vicini ${vicMag} | luogo ${G.luogo}`
 }
 // il rullo più corto che parte da m e arriva dove può (ricerca sui quadretti liberi)
 function collegaPerProva(m) {
@@ -3144,6 +3218,7 @@ try {
   setInterval(() => tut.aggiorna(), 500)
   pezzoAMano()
   mettiPerProva(perProva)
+  if (sessionStorage.getItem('officina-prova') === '1') window.__prova = { G, C, analisiStrade, diagnosiStrada } // solo nelle partite di prova: serve alle prove automatiche
   if (PIENO) { Object.assign(G, { guida: 3, tut: 99, tutFatto: true, tutNFatto: true, tutOFatto: true }); riempiPerProva() }
   if (new URLSearchParams(location.search).has('misura')) misura = creaMisura()
   mostraLivello()
