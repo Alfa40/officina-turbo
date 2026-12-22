@@ -17,7 +17,7 @@ export function creaCatena(C) {
     // la ruota fatta da un cerchio non saldato (grezzo della pressa o cerchio comprato) vale un po' meno: segno "grezzo"
     if (dentro) return { plus, stadio: k.esce, tipo: dentro.tipo, inCasa: dentro.inCasa, stelle: Math.min(dentro.stelle, ...altri.map((x) => x.stelle)), modello: dentro.modello, grezzo: dentro.grezzo || (nome === 'smontagomme' && dentro.stadio === 'grezzo') || undefined }
     // dal materiale: la smontagomme usa un cerchio comprato, gli altri fanno tutto in casa
-    return { stadio: k.esce, tipo: ['colato', 'lega'].includes(k.esce) ? 'lega' : 'acciaio', inCasa: k.esce !== 'montata', stelle: 5, grezzo: nome === 'smontagomme' || undefined }
+    return { stadio: k.esce, tipo: ['colato', 'lega'].includes(k.esce) ? 'lega' : 'acciaio', inCasa: k.esce !== 'montata' && nome !== 'verniciatura', stelle: 5, grezzo: nome === 'smontagomme' || undefined }
   }
   // tra i macchinari che accettano il pezzo, il primo nell'ordine della catena dopo quello di partenza
   function prossimo(da, stadio, macchine) {

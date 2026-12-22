@@ -260,7 +260,7 @@
         "prezzo": 6500,
         "tempo": 5,
         "scala": 1.25,
-        "livello": 8,
+        "livello": 7,
         "entra": [],
         "usa": "lamiera",
         "esce": "grezzo"
@@ -279,14 +279,15 @@
       },
       "verniciatura": {
         "misura": "grande",
-        "prezzo": 1800,
+        "prezzo": 3000,
         "tempo": 6,
         "scala": 1.1,
-        "livello": 3,
+        "livello": 4,
         "entra": [
           "cerchio",
           "lega"
         ],
+        "oppure": "cerchio",
         "usa": "vernice",
         "esce": "verniciato"
       },
@@ -305,20 +306,20 @@
       },
       "forno": {
         "misura": "medio",
-        "prezzo": 9000,
+        "prezzo": 12000,
         "tempo": 10,
         "scala": 1.15,
-        "livello": 10,
+        "livello": 9,
         "entra": [],
         "usa": "lingotto",
         "esce": "colato"
       },
       "tornio": {
         "misura": "medio",
-        "prezzo": 12000,
+        "prezzo": 9000,
         "tempo": 9,
         "scala": 1.15,
-        "livello": 12,
+        "livello": 8,
         "entra": [
           "colato"
         ],
@@ -329,17 +330,17 @@
         "prezzo": 16000,
         "tempo": 8,
         "scala": 1.1,
-        "livello": 14,
+        "livello": 10,
         "entra": [],
         "usa": "mescola",
         "esce": "gommaGrezza"
       },
       "fonderia": {
         "misura": "medio",
-        "prezzo": 75000,
+        "prezzo": 85000,
         "tempo": 6,
         "scala": 1.1,
-        "livello": 42,
+        "livello": 39,
         "entra": [],
         "usa": "ghisa",
         "esce": "discoFuso"
@@ -349,7 +350,7 @@
         "prezzo": 28000,
         "tempo": 5,
         "scala": 1.1,
-        "livello": 27,
+        "livello": 26,
         "entra": [
           "discoGrezzo"
         ],
@@ -361,7 +362,7 @@
         "prezzo": 58000,
         "tempo": 5,
         "scala": 1.1,
-        "livello": 37,
+        "livello": 36,
         "entra": [
           "ferodo"
         ],
@@ -416,10 +417,10 @@
       },
       "rifilatrice": {
         "misura": "medio",
-        "prezzo": 3000,
+        "prezzo": 1800,
         "tempo": 4,
         "scala": 1.1,
-        "livello": 4,
+        "livello": 3,
         "entra": [
           "gommaGrezza"
         ],
@@ -438,10 +439,10 @@
       },
       "tornioDisco": {
         "misura": "medio",
-        "prezzo": 85000,
+        "prezzo": 75000,
         "tempo": 6,
         "scala": 1.1,
-        "livello": 44,
+        "livello": 38,
         "entra": [
           "discoFuso"
         ],
@@ -453,18 +454,19 @@
         "prezzo": 33000,
         "tempo": 5,
         "scala": 1.1,
-        "livello": 29,
+        "livello": 27,
         "entra": [
           "disco"
         ],
-        "esce": "discoVern"
+        "esce": "discoVern",
+        "oppure": "disco"
       },
       "miscelatore": {
         "misura": "medio",
         "prezzo": 65000,
         "tempo": 5,
         "scala": 1.1,
-        "livello": 39,
+        "livello": 37,
         "entra": [],
         "usa": "polvere",
         "esce": "ferodo"
@@ -474,18 +476,19 @@
         "prezzo": 44000,
         "tempo": 4,
         "scala": 1.1,
-        "livello": 33,
+        "livello": 29,
         "entra": [
           "pastiglia"
         ],
-        "esce": "pastFinita"
+        "esce": "pastFinita",
+        "oppure": "pastiglia"
       },
       "fresaPinza": {
         "misura": "medio",
         "prezzo": 95000,
         "tempo": 7,
         "scala": 1.1,
-        "livello": 46,
+        "livello": 40,
         "entra": [],
         "usa": "alluminio",
         "esce": "corpoPinza"
@@ -495,7 +498,7 @@
         "prezzo": 38000,
         "tempo": 6,
         "scala": 1.1,
-        "livello": 31,
+        "livello": 28,
         "entra": [
           "corpoPinza"
         ],
@@ -518,7 +521,7 @@
         "prezzo": 125000,
         "tempo": 4,
         "scala": 1.1,
-        "livello": 53,
+        "livello": 52,
         "entra": [
           "freno",
           "frenoOk"
@@ -722,28 +725,28 @@
       },
       "lamiera": {
         "prezzo": 7,
-        "livello": 8
+        "livello": 7
       },
       "vernice": {
         "prezzo": 4,
-        "livello": 3
+        "livello": 4
       },
       "lingotto": {
         "prezzo": 18,
-        "livello": 10
+        "livello": 9
       },
       "mescola": {
         "prezzo": 9,
-        "livello": 14
+        "livello": 10
       },
       "ghisa": {
         "prezzo": 12,
-        "livello": 42,
+        "livello": 39,
         "magazzino": "freni"
       },
       "ferodo": {
         "prezzo": 10,
-        "livello": 37,
+        "livello": 36,
         "daMacchina": "miscelatore",
         "magazzino": "freni"
       },
@@ -754,7 +757,7 @@
       },
       "gommaGrezza": {
         "prezzo": 16,
-        "livello": 4,
+        "livello": 10,
         "daMacchina": "gommatrice"
       },
       "disco": {
@@ -771,7 +774,7 @@
       },
       "discoGrezzo": {
         "prezzo": 40,
-        "livello": 27,
+        "livello": 26,
         "daMacchina": "tornioDisco",
         "magazzino": "freni"
       },
@@ -789,24 +792,24 @@
       },
       "corpoPinza": {
         "prezzo": 35,
-        "livello": 31,
+        "livello": 28,
         "daMacchina": "fresaPinza",
         "magazzino": "freni"
       },
       "discoFuso": {
         "prezzo": 28,
-        "livello": 44,
+        "livello": 38,
         "daMacchina": "fonderia",
         "magazzino": "freni"
       },
       "polvere": {
         "prezzo": 7,
-        "livello": 39,
+        "livello": 37,
         "magazzino": "freni"
       },
       "alluminio": {
         "prezzo": 20,
-        "livello": 46,
+        "livello": 40,
         "magazzino": "freni"
       }
     },
@@ -1200,37 +1203,37 @@
             "tipi": []
           },
           {
-            "prezzo": 1200,
+            "prezzo": 800,
             "scorta": 45,
             "misura": 1,
             "tipi": []
           },
           {
-            "prezzo": 3000,
+            "prezzo": 2000,
             "scorta": 60,
             "misura": 1,
             "tipi": []
           },
           {
-            "prezzo": 7000,
+            "prezzo": 4500,
             "scorta": 90,
             "misura": 2,
             "tipi": []
           },
           {
-            "prezzo": 15000,
+            "prezzo": 9000,
             "scorta": 120,
             "misura": 2,
             "tipi": []
           },
           {
-            "prezzo": 30000,
+            "prezzo": 18000,
             "scorta": 160,
             "misura": 2,
             "tipi": []
           },
           {
-            "prezzo": 60000,
+            "prezzo": 36000,
             "scorta": 220,
             "misura": 2,
             "tipi": []
@@ -1267,37 +1270,37 @@
             "tipi": []
           },
           {
-            "prezzo": 3000,
+            "prezzo": 2000,
             "scorta": 45,
             "misura": 1,
             "tipi": []
           },
           {
-            "prezzo": 9000,
+            "prezzo": 5500,
             "scorta": 60,
             "misura": 1,
             "tipi": []
           },
           {
-            "prezzo": 21000,
+            "prezzo": 12000,
             "scorta": 90,
             "misura": 2,
             "tipi": []
           },
           {
-            "prezzo": 45000,
+            "prezzo": 26000,
             "scorta": 120,
             "misura": 2,
             "tipi": []
           },
           {
-            "prezzo": 90000,
+            "prezzo": 54000,
             "scorta": 160,
             "misura": 2,
             "tipi": []
           },
           {
-            "prezzo": 180000,
+            "prezzo": 108000,
             "scorta": 220,
             "misura": 2,
             "tipi": []
@@ -1755,25 +1758,25 @@
         "id": "verniciatura",
         "tipo": "macchina",
         "cosa": "verniciatura",
-        "livello": 3
+        "livello": 4
       },
       {
         "id": "vernice",
         "tipo": "materiale",
         "cosa": "vernice",
-        "livello": 3
+        "livello": 4
       },
       {
         "id": "rifilatrice",
         "tipo": "macchina",
         "cosa": "rifilatrice",
-        "livello": 4
+        "livello": 3
       },
       {
         "id": "gommaGrezza",
         "tipo": "materiale",
         "cosa": "gommaGrezza",
-        "livello": 4
+        "livello": 10
       },
       {
         "id": "riordino",
@@ -1797,43 +1800,43 @@
         "id": "pressa",
         "tipo": "macchina",
         "cosa": "pressa",
-        "livello": 8
+        "livello": 7
       },
       {
         "id": "lamiera",
         "tipo": "materiale",
         "cosa": "lamiera",
-        "livello": 8
+        "livello": 7
       },
       {
         "id": "forno",
         "tipo": "macchina",
         "cosa": "forno",
-        "livello": 10
+        "livello": 9
       },
       {
         "id": "lingotto",
         "tipo": "materiale",
         "cosa": "lingotto",
-        "livello": 10
+        "livello": 9
       },
       {
         "id": "tornio",
         "tipo": "macchina",
         "cosa": "tornio",
-        "livello": 12
+        "livello": 8
       },
       {
         "id": "gommatrice",
         "tipo": "macchina",
         "cosa": "gommatrice",
-        "livello": 14
+        "livello": 10
       },
       {
         "id": "mescola",
         "tipo": "materiale",
         "cosa": "mescola",
-        "livello": 14
+        "livello": 10
       },
       {
         "id": "collaudo",
@@ -1875,37 +1878,37 @@
         "id": "rettifica",
         "tipo": "macchina",
         "cosa": "rettifica",
-        "livello": 27
+        "livello": 26
       },
       {
         "id": "discoGrezzo",
         "tipo": "materiale",
         "cosa": "discoGrezzo",
-        "livello": 27
+        "livello": 26
       },
       {
         "id": "verniciaDisco",
         "tipo": "macchina",
         "cosa": "verniciaDisco",
-        "livello": 29
+        "livello": 27
       },
       {
         "id": "montaggioPinza",
         "tipo": "macchina",
         "cosa": "montaggioPinza",
-        "livello": 31
+        "livello": 28
       },
       {
         "id": "corpoPinza",
         "tipo": "materiale",
         "cosa": "corpoPinza",
-        "livello": 31
+        "livello": 28
       },
       {
         "id": "smussatrice",
         "tipo": "macchina",
         "cosa": "smussatrice",
-        "livello": 33
+        "livello": 29
       },
       {
         "id": "cottura",
@@ -1923,61 +1926,61 @@
         "id": "pastiglie",
         "tipo": "macchina",
         "cosa": "pastiglie",
-        "livello": 37
+        "livello": 36
       },
       {
         "id": "ferodo",
         "tipo": "materiale",
         "cosa": "ferodo",
-        "livello": 37
+        "livello": 36
       },
       {
         "id": "miscelatore",
         "tipo": "macchina",
         "cosa": "miscelatore",
-        "livello": 39
+        "livello": 37
       },
       {
         "id": "polvere",
         "tipo": "materiale",
         "cosa": "polvere",
-        "livello": 39
+        "livello": 37
       },
       {
         "id": "fonderia",
         "tipo": "macchina",
         "cosa": "fonderia",
-        "livello": 42
+        "livello": 39
       },
       {
         "id": "ghisa",
         "tipo": "materiale",
         "cosa": "ghisa",
-        "livello": 42
+        "livello": 39
       },
       {
         "id": "tornioDisco",
         "tipo": "macchina",
         "cosa": "tornioDisco",
-        "livello": 44
+        "livello": 38
       },
       {
         "id": "discoFuso",
         "tipo": "materiale",
         "cosa": "discoFuso",
-        "livello": 44
+        "livello": 38
       },
       {
         "id": "fresaPinza",
         "tipo": "macchina",
         "cosa": "fresaPinza",
-        "livello": 46
+        "livello": 40
       },
       {
         "id": "alluminio",
         "tipo": "materiale",
         "cosa": "alluminio",
-        "livello": 46
+        "livello": 40
       },
       {
         "id": "collaudoFreni",
@@ -1989,7 +1992,7 @@
         "id": "imballoFreni",
         "tipo": "macchina",
         "cosa": "imballoFreni",
-        "livello": 53
+        "livello": 52
       }
     ],
     "tutorial": {
