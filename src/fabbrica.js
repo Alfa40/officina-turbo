@@ -23,7 +23,7 @@ import { creaTunnelFreni } from './tunnel-freni.js'
 import { creaTutorial } from './tutorial.js'
 import { creaEsterno, muoviEsterno, mostraSfondo, apriPosti, percorsoCamion, POSTI, SPOSTA } from './esterno.js'
 import { senzaTutorial } from './prova.js'
-import { compatta, creaIstanze } from './compatta.js'
+import { compatta, creaIstanze, creaSquadre } from './compatta.js'
 
 bloccaTocchiBrowser()
 const $ = (s) => document.querySelector(s)
@@ -3128,6 +3128,7 @@ function aggiornaPosa() {
 }
 let tempo = 0
 let rulliInsieme = null
+let operaiInsieme = null
 function ogniFotogramma(dt) {
   tempo += dt
   mov.passo(dt)
@@ -3154,6 +3155,7 @@ function ogniFotogramma(dt) {
   if (G.nastroModo && !G.disegno) { const q = 0.5 + 0.5 * Math.sin(tempo * C.pulsa * 2 * Math.PI); segni.material.color.setScalar(0.82 + 0.18 * q) } else segni.material.color.setScalar(1)
   mano.passo(dt, percorsoMano())
   rulliInsieme?.()
+  operaiInsieme?.([...G.operai, ...(magazziniere ? [magazziniere] : [])].map((o) => o.g))
   misura?.()
 }
 
@@ -3174,6 +3176,7 @@ try {
   }
   for (const p of Object.values(Z.aspetti || {})) compatta(p, perni)
   rulliInsieme = creaIstanze(S.scena, ['rulli', 'rulli-curva', 'rulli-T', 'tavolo'])
+  operaiInsieme = creaSquadre(S.scena)
   // sole dal vivo: ombre di tutto quello che si muove
   const sole = new T.DirectionalLight(0xfff1dc, Z.misure.sole.forza)
   sole.position.fromArray(Z.misure.sole.verso).multiplyScalar(45)

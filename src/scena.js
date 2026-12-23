@@ -221,7 +221,13 @@ export function creaScena(tela, op = {}) {
   const prendi = (f, tipo) => fetch(CARTELLA + f).then((x) => { if (!x.ok) throw new Error(f); return x[tipo]() })
   async function caricaZona(avanza = () => {}, aggiungi = true) {
     let fatti = 0
-    const conta = (p) => p.then((v) => { avanza(++fatti / 12); return v })
+    const conta = (p) => p.then((v) => { avanza(++fatti / 16); return v })
+    // anche i modelli che si aggiungono dopo si scaricano subito, tutti insieme (se uno manca il gioco parte lo stesso)
+    const dopo = Object.fromEntries(['zona-arredi2.glb', 'macchine-vere.glb', 'macchine-nuove.glb', 'aspetti-nuovi.glb'].map((f) => {
+      const p = conta(gltf.loadAsync(`${CARTELLA}${f}`))
+      p.catch(() => {})
+      return [f, p]
+    }))
     const nomi = ['arredi', 'capannone', 'terreno', 'espansioni', 'capannone2', 'terreno2'] // 2 = il luogo dei freni (disegnato piu' a est, si rimette al suo posto sotto)
     const [fermi, cose, arredi, aspetti, buf, misure, ...luci] = await Promise.all([
       conta(gltf.loadAsync(`${CARTELLA}zona-fermi.glb`)), conta(gltf.loadAsync(`${CARTELLA}zona-cose.glb`)), conta(gltf.loadAsync(`${CARTELLA}zona-arredi.glb`)),
@@ -265,7 +271,7 @@ export function creaScena(tela, op = {}) {
     }
     // arredi del luogo 2 (freni): stesse impronte, forme moderne; nome "luogo2-<arredo>"
     try {
-      const nuovi = await gltf.loadAsync(`${CARTELLA}zona-arredi2.glb`)
+      const nuovi = await dopo['zona-arredi2.glb']
       applicaColori(nuovi.scene)
       for (const o of [...nuovi.scene.children]) {
         ogniMaglia(o, (x) => { x.castShadow = x.receiveShadow = true })
@@ -274,7 +280,7 @@ export function creaScena(tela, op = {}) {
     } catch { /* senza il file gli arredi restano uguali nei due luoghi */ }
     // macchinari fedeli alla realtà (macchine_vere.py): prendono il posto di quelli semplici con lo stesso nome
     try {
-      const vere = await gltf.loadAsync(`${CARTELLA}macchine-vere.glb`)
+      const vere = await dopo['macchine-vere.glb']
       applicaColori(vere.scene)
       for (const o of [...vere.scene.children]) {
         ogniMaglia(o, (x) => { x.castShadow = x.receiveShadow = true })
@@ -284,7 +290,7 @@ export function creaScena(tela, op = {}) {
     // macchinari del collaudo, dei freni e della pinza (macchine_nuove.py) e i loro aspetti
     for (const file of ['macchine-nuove.glb', 'aspetti-nuovi.glb']) {
       try {
-        const nuovi = await gltf.loadAsync(`${CARTELLA}${file}`)
+        const nuovi = await dopo[file]
         applicaColori(nuovi.scene)
         for (const o of [...nuovi.scene.children]) {
           if (file.startsWith('aspetti')) { aspetti.scene.add(o); continue }

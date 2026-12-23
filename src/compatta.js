@@ -142,3 +142,54 @@ export function creaIstanze(scena, tipi) {
     }
   }
 }
+
+// Gli operai sono tutti uguali: ogni parte (testa, braccio...) si disegna in un colpo solo per tutti (23/12/2026).
+// radici: i gruppi degli operai; si usa solo il corpo (il primo figlio): il pezzo portato in mano resta com'è.
+export function creaSquadre(scena) {
+  const gruppo = new T.Group()
+  scena.add(gruppo)
+  const note = new WeakMap() // corpo → le sue parti
+  const squadre = new Map() // parte uguale → { una: InstancedMesh, n }
+  function partiDi(corpo) {
+    let l = note.get(corpo)
+    if (l) return l
+    l = []
+    const cerca = (o, visto) => {
+      visto = visto && o.visible
+      if (o.isMesh && visto) l.push(o)
+      for (const x of o.children) cerca(x, visto)
+    }
+    cerca(corpo, true)
+    for (const x of l) x.visible = false // le disegnano le istanze
+    note.set(corpo, l)
+    return l
+  }
+  const acceso = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true }
+  return (radici) => {
+    for (const s of squadre.values()) s.n = 0
+    for (const r of radici) {
+      const parti = partiDi(r.children[0])
+      if (!acceso(r)) continue
+      r.updateMatrixWorld(true)
+      for (const p of parti) {
+        const k = [p.geometry.id, p.material.id, p.castShadow, p.receiveShadow].join()
+        let s = squadre.get(k)
+        if (!s || s.n === s.una.instanceMatrix.count) { // nuova, o piena: se ne fa una più grande
+          const una = new T.InstancedMesh(p.geometry, p.material, s ? s.n * 2 : 8)
+          una.castShadow = p.castShadow
+          una.receiveShadow = p.receiveShadow
+          una.frustumCulled = false
+          if (s) {
+            una.instanceMatrix.array.set(s.una.instanceMatrix.array)
+            gruppo.remove(s.una)
+            s.una.dispose()
+            s.una = una
+          } else squadre.set(k, (s = { una, n: 0 }))
+          gruppo.add(una)
+        }
+        s.una.setMatrixAt(s.n++, p.matrixWorld)
+      }
+    }
+    for (const s of squadre.values()) { s.una.count = s.n; s.una.visible = s.n > 0; s.una.instanceMatrix.needsUpdate = true }
+  }
+}

@@ -10,6 +10,56 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="stile.css">
 <script type="importmap">{ "imports": { "three": "./src/lib/three.module.js" } }</script>
+<!-- si chiede tutto subito e insieme, senza aspettare che ogni file chiami il successivo -->
+<link rel="modulepreload" href="src/fabbrica.js">
+<link rel="modulepreload" href="src/lib/three.module.js">
+<link rel="modulepreload" href="src/scena.js">
+<link rel="modulepreload" href="src/dati.js">
+<link rel="modulepreload" href="src/aiuti.js">
+<link rel="modulepreload" href="src/suoni.js">
+<link rel="modulepreload" href="src/tocchi.js">
+<link rel="modulepreload" href="src/catena.js">
+<link rel="modulepreload" href="src/salvataggio.js">
+<link rel="modulepreload" href="src/finestra.js">
+<link rel="modulepreload" href="src/pubblicita.js">
+<link rel="modulepreload" href="src/acquisti.js">
+<link rel="modulepreload" href="src/schermate.js">
+<link rel="modulepreload" href="src/obiettivi.js">
+<link rel="modulepreload" href="src/bacheca.js">
+<link rel="modulepreload" href="src/terreni.js">
+<link rel="modulepreload" href="src/aspetti.js">
+<link rel="modulepreload" href="src/trasporti.js">
+<link rel="modulepreload" href="src/tunnel-freni.js">
+<link rel="modulepreload" href="src/tutorial.js">
+<link rel="modulepreload" href="src/esterno.js">
+<link rel="modulepreload" href="src/prova.js">
+<link rel="modulepreload" href="src/compatta.js">
+<link rel="modulepreload" href="src/lib/three.core.js">
+<link rel="modulepreload" href="src/lib/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="src/lib/libs/meshopt_decoder.mjs">
+<link rel="modulepreload" href="src/colori3d.js">
+<link rel="modulepreload" href="src/lingue.js">
+<link rel="modulepreload" href="src/sfondo.js">
+<link rel="modulepreload" href="src/lib/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="src/lib/utils/SkeletonUtils.js">
+<link rel="preload" href="dati.json" as="fetch" crossorigin>
+<link rel="preload" href="lingue/it.json" as="fetch" crossorigin>
+<link rel="preload" href="modelli/zona-fermi.glb" as="fetch" crossorigin>
+<link rel="preload" href="modelli/zona-cose.glb" as="fetch" crossorigin>
+<link rel="preload" href="modelli/zona-arredi.glb" as="fetch" crossorigin>
+<link rel="preload" href="modelli/zona-arredi2.glb" as="fetch" crossorigin>
+<link rel="preload" href="modelli/macchine-vere.glb" as="fetch" crossorigin>
+<link rel="preload" href="modelli/macchine-nuove.glb" as="fetch" crossorigin>
+<link rel="preload" href="modelli/aspetti.glb" as="fetch" crossorigin>
+<link rel="preload" href="modelli/aspetti-nuovi.glb" as="fetch" crossorigin>
+<link rel="preload" href="modelli/riflessi-zona.bin" as="fetch" crossorigin>
+<link rel="preload" href="modelli/misure-zona.json" as="fetch" crossorigin>
+<link rel="preload" href="modelli/luce-arredi.webp" as="image" crossorigin>
+<link rel="preload" href="modelli/luce-capannone.webp" as="image" crossorigin>
+<link rel="preload" href="modelli/luce-terreno.webp" as="image" crossorigin>
+<link rel="preload" href="modelli/luce-espansioni.webp" as="image" crossorigin>
+<link rel="preload" href="modelli/luce-capannone2.webp" as="image" crossorigin>
+<link rel="preload" href="modelli/luce-terreno2.webp" as="image" crossorigin>
 </head>
 <body>
 <canvas id="tela"></canvas>
