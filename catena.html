@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Catena dei macchinari</title>
+<!-- Tabella per l'officina: chi riceve cosa e chi dà cosa, modificabile trascinando. Legge dati.json e lingue/it.json.
+     "Salva" scrive in dati.json solo dall'officina (dal link pubblico la tabella si guarda soltanto). -->
+<style>
+  @font-face { font-family: Inter; src: url(font/inter.woff2) format('woff2') }
+  :root { --sfondo: #dcedf7; --forte: #2f6f9e; --carta: #fffdf9; --testo: #2b2622; --tenue: #7a7168; --riga: #eee6dc }
+  [data-reparto=freni] { --sfondo: #f8e1e4; --forte: #a8455a }
+  * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none }
+  img { pointer-events: none }
+  body { margin: 0; background: var(--sfondo); color: var(--testo); font: 13px/1.35 Inter, system-ui, sans-serif; padding: env(safe-area-inset-top) 8px 150px }
+  button { font-family: Inter, system-ui, sans-serif; color: var(--testo) }
+  nav { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; padding: 10px 0; background: var(--sfondo) }
+  nav button { flex: 1; border: 0; border-radius: 14px; padding: 12px; font-weight: 700; font-size: 15px; background: var(--carta); box-shadow: 0 2px 6px #0002 }
+  nav button[aria-pressed=true] { background: var(--forte); color: #fff }
+  table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; background: var(--carta); border-radius: 14px; box-shadow: 0 3px 10px #0002 }
+  th { position: sticky; top: 64px; z-index: 1; background: var(--forte); color: #fff; font-size: 12px; padding: 8px 4px }
+  th:first-child { border-radius: 14px 0 0 0 } th:last-child { border-radius: 0 14px 0 0 }
+  td { border-top: 1px solid var(--riga); padding: 8px 5px; vertical-align: middle }
+  tr:nth-child(even) td { background: #00000006 }
+  .chi { text-align: center; border-left: 1px solid var(--riga); border-right: 1px solid var(--riga); padding-left: 1px; padding-right: 1px }
+  .chi img { width: 62px; height: 62px; object-fit: contain; display: block; margin: 0 auto }
+  .chi b { display: block; font-size: 11.5px; overflow-wrap: anywhere }
+  .liv { display: inline-block; margin-top: 3px; border-radius: 9px; padding: 1px 8px; background: var(--sfondo); color: var(--forte); font-weight: 700; font-size: 11px }
+  .fa.su { margin: 0 0 8px }
+  .fa { margin-top: 8px; font-size: 10.5px; color: var(--tenue) }
+  .pezzo { display: flex; align-items: center; gap: 3px; width: 100%; margin-top: 3px; border: 0; border-radius: 9px; padding: 5px 3px; min-height: 32px; background: var(--sfondo); font-size: 10.5px; font-weight: 700; text-align: left }
+  .chi .pezzo img { width: 18px; height: 18px; margin: 0; flex: none }
+  .pezzo span { min-width: 0; overflow-wrap: anywhere }
+  .cosa > b { cursor: pointer }
+  #chi-fa { position: fixed; inset: 0; z-index: 8; background: #0006; display: flex; align-items: flex-end }
+  #chi-fa > div { width: 100%; max-height: 80vh; overflow-y: auto; background: var(--carta); border-radius: 22px 22px 0 0; padding: 14px 12px calc(14px + env(safe-area-inset-bottom)) }
+  #chi-fa h2 { margin: 0 0 8px; font-size: 16px; text-align: center }
+  #chi-fa .mac img { width: 72px; height: 72px }
+  #chi-fa .mac { font-size: 13px }
+  #chi-fa h2.poi { margin-top: 16px }
+  #chi-fa em { display: block; margin-top: 4px; font-style: normal; font-weight: 700; color: var(--tenue) }
+  #chi-fa .mac button, #chi-fa .luogo button { width: auto; margin: 6px 0 2px; padding: 10px 18px }
+  #chi-fa button { width: 100%; margin-top: 12px; border: 0; border-radius: 12px; padding: 12px; font-weight: 700; background: var(--forte); color: #fff }
+  .cosa { margin: 0 0 8px }
+  .cosa:last-child { margin-bottom: 0 }
+  .cosa > b { display: flex; gap: 4px; align-items: center; overflow-wrap: anywhere }
+  .cosa > b img { width: 20px; height: 20px; object-fit: contain; flex: none }
+  .mac, .luogo { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; margin-top: 6px; border-radius: 10px; padding: 3px 2px 4px; background: var(--sfondo); font-size: 11px }
+  .mac img { width: 52px; height: 52px; object-fit: contain }
+  .luogo { background: none; color: var(--tenue); border: 1px dashed #0003; min-height: 24px; justify-content: center; font-size: 11.5px }
+  .x { position: absolute; top: -6px; right: -4px; width: 24px; height: 24px; border: 0; border-radius: 12px; background: var(--carta); box-shadow: 0 1px 4px #0004; font-weight: 700; line-height: 1; padding: 0 }
+  .nuovo { outline: 2px solid #2e9e5b }
+  .sopra { box-shadow: inset 0 0 0 3px var(--forte) }
+  tr.sopra td { border-top: 3px solid var(--forte) }
+  tr.sopra { box-shadow: none }
+  .nota { color: var(--tenue); margin: 10px 4px }
+  footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; background: var(--carta); box-shadow: 0 -3px 12px #0002; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)) }
+  #msg { min-height: 18px; margin: 0 0 6px; font-weight: 700; text-align: center }
+  .tasti { display: flex; gap: 8px }
+  .tasti > * { flex: 1; border: 0; border-radius: 12px; padding: 11px 4px; font-weight: 700; background: var(--sfondo); text-align: center }
+  .tasti button:disabled { opacity: .4 }
+  #salva { background: var(--forte); color: #fff }
+  #mag { border: 2px dashed var(--forte); display: flex; align-items: center; justify-content: center }
+  .volo { position: fixed; z-index: 9; transform: translate(-50%, -100%); pointer-events: none; background: var(--carta); border-radius: 12px; box-shadow: 0 8px 20px #0005; padding: 6px 10px; text-align: center; font-weight: 700 }
+  .volo img { width: 56px; height: 56px; display: block; margin: 0 auto; object-fit: contain }
+</style>
+</head>
+<body>
+<nav></nav>
+<table>
+  <colgroup><col style="width:35%"><col style="width:30%"><col style="width:35%"></colgroup>
+  <thead><tr><th>Riceve</th><th>Macchinario</th><th>Dà</th></tr></thead>
+  <tbody></tbody>
+</table>
+<p class="nota">Tieni premuto e trascina: il macchinario al centro cambia l'ordine; una foto portata in "Riceve" o "Dà" aggiunge un collegamento; "Magazzino" portato in "Riceve" permette di comprare il pezzo. La X toglie. Tocca un pezzo per vedere chi lo produce.</p>
+<footer>
+  <p id="msg"></p>
+  <div class="tasti"><div id="mag" data-mag>Magazzino</div><button id="annulla">Annulla</button><button id="prima">Torna come prima</button><button id="salva">Salva</button></div>
+</footer>
+<script type="module">
+const leggi = (f) => fetch(f, { cache: 'no-store' }).then((r) => r.json())
+const [{ capannone: C }, IT] = await Promise.all([leggi('dati.json'), leggi('lingue/it.json')])
+const M = C.macchine
+const nome = (m) => IT['capannone.macchine.' + m] || m
+const cosa = (k) => IT['capannone.stadi.' + k] || IT['capannone.materiali.' + k] || k
+const posto = (m) => C.ordine.indexOf(m)
+const REPARTI = { ruote: 'Reparto ruote', freni: 'Reparto freni' }
+const nomiDi = (r) => Object.values(C.reparti[r].capannoni).flatMap((c) => c.macchine)
+// pezzi senza un'immagine loro: si usa quella più vicina
+const SIMILE = { verniciato: 'cerchio', colato: 'cerchio', lega: 'cerchio', montata: 'gomma', equilibrata: 'gomma', collaudata: 'gomma', imballata: 'gomma', discoVern: 'disco', pastFinita: 'pastiglia', freno: 'disco', frenoOk: 'disco', frenoImballato: 'disco' }
+
+// ---------- lo stato che si può cambiare ----------
+const iniziale = () => ({
+  ordine: Object.fromEntries(Object.keys(REPARTI).map((r) => [r, nomiDi(r).sort((a, b) => M[a].livello - M[b].livello || M[a].prezzo - M[b].prezzo)])),
+  entra: Object.fromEntries(Object.keys(M).map((m) => [m, [...(M[m].entra || [])]])),
+  compra: Object.fromEntries(Object.keys(M).map((m) => [m, [].concat(M[m].oppure || [])])),
+  turno: [...(C.collegamenti?.turno || [])], // collegamenti aggiunti: "da>a"
+  tolti: [...(C.collegamenti?.tolti || [])]
+})
+// famiglie di pezzi, in ordine di lavorazione: si collegano solo pezzi della stessa famiglia e in avanti
+const FAMIGLIE = [['colato', 'grezzo', 'cerchio', 'lega', 'verniciato'], ['montata', 'equilibrata', 'collaudata', 'imballata'], ['gommaGrezza', 'gomma'],
+  ['discoFuso', 'discoGrezzo', 'disco', 'discoVern'], ['ferodo', 'pastCruda', 'pastiglia', 'pastFinita'], ['corpoPinza', 'pinza'], ['freno', 'frenoOk', 'frenoImballato']]
+const famiglia = (s) => FAMIGLIE.find((f) => f.includes(s))
+// perché il collegamento non ha senso (null = va bene)
+function assurdo(a, b) {
+  const s = M[a].esce
+  if ([].concat(M[b].usa || []).includes(s)) return null
+  const f = famiglia(s)
+  if (!S.entra[b].length) return `${nome(b)} lavora solo col magazzino`
+  if (!f || !S.entra[b].some((x) => famiglia(x) === f)) return `No: ${nome(b)} non lavora "${cosa(s)}"`
+  if (f.includes(M[b].esce) && f.indexOf(s) >= f.indexOf(M[b].esce)) return `No: "${cosa(s)}" tornerebbe indietro`
+  return null
+}
+// i macchinari col tutorial non si spostano; gli altri non prima che si apra il loro capannone
+const FISSI = ['smontagomme', 'equilibratrice']
+const apre = (m) => Object.values(C.reparti).flatMap((r) => Object.values(r.capannoni)).find((c) => c.macchine.includes(m)).livello
+// i posti (livello e prezzo) restano quelli di adesso: spostando una riga si scambiano i macchinari
+const POSTI = Object.fromEntries(Object.entries(iniziale().ordine).map(([r, l]) => [r, l.map((m) => ({ livello: M[m].livello, prezzo: M[m].prezzo }))]))
+const copia = (x) => JSON.parse(JSON.stringify(x))
+let S = iniziale()
+let salvato = copia(S)
+let precedente = null
+const passi = []
+let reparto = new URLSearchParams(location.search).get('reparto') === 'freni' ? 'freni' : 'ruote'
+
+const livelloDi = (m) => { for (const r in REPARTI) { const i = S.ordine[r].indexOf(m); if (i >= 0) return POSTI[r][i].livello } return M[m].livello }
+const diretta = (a, b) => [].concat(M[b].usa || []).includes(M[a].esce) // materiale portato dritto, senza magazzino
+const collega = (a, b) => S.entra[b].includes(M[a].esce) || (diretta(a, b) && aTurno(a, b))
+const aTurno = (a, b) => S.turno.includes(a + '>' + b)
+const destinazioni = (m) => Object.keys(M).filter((x) => x !== m && collega(m, x) && !S.tolti.includes(m + '>' + x) && (posto(x) > posto(m) || aTurno(m, x))).sort((a, b) => posto(a) - posto(b))
+const fornitori = (m, s) => Object.keys(M).filter((x) => M[x].esce === s && destinazioni(x).includes(m))
+const materiale = (s) => !!C.materiali[s]
+
+// ---------- disegno ----------
+const titolo = (k, testo) => `<b data-mat="${k}"><img src="img/materiale-${SIMILE[k] || k}.webp" alt="">${testo}</b>`
+const tasto = (dati) => `<button class="x" aria-label="Togli" ${dati}>×</button>`
+function collegamento(x, da, a, lato) {
+  const nuovo = aTurno(da, a) ? ' nuovo' : ''
+  return `<div class="mac${nuovo}" data-m="${x}" data-da="${da}" data-a="${a}"><img src="img/macchina-${x}.webp" alt=""><span>${lato} ${nome(x)}</span>${tasto(`data-togli="${da}>${a}"`)}</div>`
+}
+function riceve(m) {
+  const pezzi = S.entra[m].map((s) => {
+    const da = fornitori(m, s).map((x) => collegamento(x, x, m, 'da'))
+    if (S.compra[m].includes(s)) da.push(`<div class="luogo">${da.length ? 'o ' : 'da '}magazzino${tasto(`data-nomag="${m}>${s}"`)}</div>`)
+    return da.length ? `<div class="cosa">${titolo(s, cosa(s))}${da.join('')}</div>` : ''
+  })
+  const extra = [...new Set([].concat(M[m].usa || [], S.compra[m]))].filter((s) => !S.entra[m].includes(s))
+  return pezzi.join('') + extra.map((s) => {
+    const x = fornitori(m, s).map((f) => collegamento(f, f, m, 'da'))
+    return `<div class="cosa">${titolo(s, IT['capannone.materiali.' + s] || cosa(s))}${x.join('')}<div class="luogo">${x.length ? 'o ' : 'da '}magazzino</div></div>`
+  }).join('')
+}
+function da(m) {
+  const s = M[m].esce
+  const dest = destinazioni(m)
+  const primo = dest[0]
+  const a = dest.length ? dest.map((x) => collegamento(x, m, x, x === primo ? 'a' : 'poi')).join(''): `<div class="luogo">${materiale(s) ? 'al magazzino' : 'al bancale'}</div>`
+  const pieno = dest.some((x) => diretta(m, x)) ? '<div class="luogo">se è pieno, al magazzino</div>' : ''
+  return `<div class="cosa">${titolo(s, cosa(s))}${a}${pieno}</div>`
+}
+// sotto ogni macchinario: cosa produce e cosa gli serve. Toccando un pezzo si vede chi lo fa
+const pezzo = (s) => `<button class="pezzo" data-mat="${s}"><img src="img/materiale-${SIMILE[s] || s}.webp" alt=""><span>${cosa(s)}</span></button>`
+function serve(m) {
+  const entra = S.entra[m]
+  // gruppi = pezzi da avere tutti insieme; dentro un gruppo ne basta uno
+  const gruppi = M[m].gruppi ? M[m].gruppi.map((g) => g.filter((s) => entra.includes(s))) : entra.length ? [entra] : []
+  for (const s of [].concat(M[m].usa || [])) gruppi.push([s])
+  if (!gruppi.length) gruppi.push(S.compra[m])
+  return gruppi.map((g, i) => `${i ? '<div>e</div>' : ''}${g.map(pezzo).join('<div>oppure</div>')}`).join('')
+}
+// foglio di un pezzo aperto dalla riga di m: da chi può riceverlo (lato riceve) o a chi può darlo (lato da)
+function chiLoFa(s, m, lato) {
+  const fanno = Object.keys(M).filter((x) => M[x].esce === s)
+  const f = document.createElement('div')
+  f.id = 'chi-fa'
+  const scheda = (x, tasto = '') => `<span class="mac"><img src="img/macchina-${x}.webp" alt=""><span>${nome(x)} · liv. ${livelloDi(x)}</span>${tasto}</span>`
+  // il tasto per collegare a → b
+  const unisci = (a, b, testo) => {
+    if (destinazioni(a).includes(b)) return '<em>Già collegato</em>'
+    return assurdo(a, b) ? '' : `<button data-unisci="${a}>${b}">+ ${testo}</button>`
+  }
+  let html = ''
+  if (lato === 'riceve') {
+    const daMagazzino = [].concat(M[m].usa || []).includes(s)
+    html = `<h2>Chi produce: ${cosa(s)}</h2>` + fanno.map((x) => scheda(x, daMagazzino && !diretta(x, m) ? '<em>Arriva dal magazzino</em>' : unisci(x, m, 'Aggiungi in Riceve'))).join('')
+    if (materiale(s)) {
+      const compra = daMagazzino || S.compra[m].includes(s)
+      html += `<span class="luogo">Si compra al magazzino${compra ? '<em>Già collegato</em>' : S.entra[m].includes(s) ? '<button data-compra>+ Aggiungi il magazzino</button>' : ''}</span>`
+    }
+  } else {
+    const prendono = nomiDi(reparto).filter((x) => x !== m && !assurdo(m, x))
+    html = `<h2>A chi dare: ${cosa(s)}</h2>` + (prendono.length ? prendono.map((x) => scheda(x, unisci(m, x, 'Aggiungi in Dà'))).join('') : `<span class="luogo">${materiale(s) ? 'Va al magazzino' : 'Va al bancale: nessun macchinario lo lavora'}</span>`)
+    html += `<h2 class="poi">Chi lo produce</h2>` + fanno.map((x) => scheda(x)).join('')
+  }
+  f.innerHTML = `<div>${html}<button data-chiudi>Chiudi</button></div>`
+  f.addEventListener('click', (e) => {
+    e.stopPropagation()
+    const b = e.target.closest('button')
+    if (!b && e.target !== f) return
+    f.remove()
+    if (b?.dataset.unisci) aggiungi(...b.dataset.unisci.split('>'))
+    if (b?.hasAttribute('data-compra')) cambia(() => S.compra[m].push(s), `${nome(m)}: ${cosa(s)} si può comprare`)
+  })
+  document.body.append(f)
+}
+function mostra() {
+  document.documentElement.dataset.reparto = reparto
+  document.querySelector('nav').innerHTML = Object.entries(REPARTI).map(([id, t]) => `<button data-r="${id}" aria-pressed="${id === reparto}">${t}</button>`).join('')
+  document.querySelector('tbody').innerHTML = S.ordine[reparto].map((m) => `<tr data-riga="${m}"><td data-cella="riceve">${riceve(m)}</td><td class="chi" data-cella="chi" data-m="${m}" data-riordina><div class="fa su">Gli serve${serve(m)}</div><img src="img/macchina-${m}.webp" alt=""><b>${nome(m)}</b><span class="liv">liv. ${livelloDi(m)}</span><div class="fa">Produce${pezzo(M[m].esce)}</div></td><td data-cella="da">${da(m)}</td></tr>`).join('')
+  document.querySelector('#annulla').disabled = !passi.length
+  document.querySelector('#salva').disabled = JSON.stringify(S) === JSON.stringify(salvato)
+  document.querySelector('#prima').disabled = !precedente
+}
+const messaggio = (t) => { document.querySelector('#msg').textContent = t }
+const cambia = (fai, testo) => { passi.push(copia(S)); fai(); messaggio(testo); mostra() }
+
+// ---------- le modifiche ----------
+function aggiungi(a, b) {
+  if (a === b) return messaggio('Un macchinario non si collega a se stesso')
+  const k = a + '>' + b
+  if (destinazioni(a).includes(b)) return messaggio('Sono già collegati')
+  const no = assurdo(a, b)
+  if (no) return messaggio(no)
+  cambia(() => {
+    const rimesso = S.tolti.includes(k) && posto(b) > posto(a) && !diretta(a, b) // rimettere un collegamento di prima
+    S.tolti = S.tolti.filter((x) => x !== k)
+    if (!collega(a, b) && !diretta(a, b)) S.entra[b].push(M[a].esce)
+    if (!rimesso) S.turno.push(k)
+  }, `Aggiunto: ${nome(a)} dà a ${nome(b)}`)
+}
+function stacca(a, b) {
+  S.turno = S.turno.filter((x) => x !== a + '>' + b)
+  if (!S.tolti.includes(a + '>' + b)) S.tolti.push(a + '>' + b)
+}
+function magazzino(m) {
+  const manca = S.entra[m].find((s) => materiale(s) && !S.compra[m].includes(s))
+  if (!manca) return messaggio(`Per ${nome(m)} non c'è altro da comprare`)
+  cambia(() => S.compra[m].push(manca), `${nome(m)}: ${cosa(manca)} si può comprare`)
+}
+function riordina(m, sopra) {
+  const l = S.ordine[reparto]
+  const da = l.indexOf(m)
+  const a = l.indexOf(sopra)
+  if (da < 0 || a < 0 || da === a) return
+  const prova = [...l]
+  prova.splice(da, 1); prova.splice(a, 0, m)
+  const mossi = prova.filter((x, i) => x !== l[i])
+  const fisso = mossi.find((x) => FISSI.includes(x))
+  if (fisso) return messaggio(`${nome(fisso)} è del tutorial: resta lì`)
+  const presto = prova.find((x, i) => POSTI[reparto][i].livello < apre(x))
+  if (presto) return messaggio(`${nome(presto)}: il suo capannone apre al livello ${apre(presto)}`)
+  cambia(() => { l.splice(da, 1); l.splice(a, 0, m) }, `${nome(m)} spostato al livello ${POSTI[reparto][a].livello}`)
+}
+// nessun macchinario deve restare fermo: serve il magazzino o un fornitore già sbloccato al suo livello
+function fermi() {
+  return Object.keys(M).filter((m) => {
+    if (M[m].usa && !S.entra[m].length) return false
+    // il magazzino smette di vendere quello che fa un macchinario comprato: vale solo se quel macchinario lo porta anche qui
+    const vende = (s) => S.compra[m].includes(s) // il magazzino vende ancora se nessuno gli porta il pezzo
+    const pronto = (s) => vende(s) || fornitori(m, s).some((x) => livelloDi(x) <= livelloDi(m))
+    if (M[m].gruppi) return !M[m].gruppi.every((g) => g.some(pronto))
+    return !S.entra[m].some(pronto)
+  })
+}
+
+// ---------- salvare: si cambiano solo i campi della catena in dati.json ----------
+const CAMPI = ['entra', 'oppure', 'livello', 'prezzo', 'gruppi']
+// la catena com'è in questo momento (serve a "Torna come prima")
+const estrai = (D) => copia({
+  macchine: Object.fromEntries(Object.entries(D.macchine).map(([m, k]) => [m, Object.fromEntries(CAMPI.filter((c) => k[c] !== undefined).map((c) => [c, k[c]]))])),
+  collegamenti: D.collegamenti || null,
+  materiali: Object.fromEntries(Object.entries(D.materiali).map(([k, v]) => [k, v.livello ?? null])),
+  suggerimenti: Object.fromEntries((D.suggerimenti || []).map((s) => [s.id, s.livello]))
+})
+function rimetti(D, x) {
+  for (const [m, k] of Object.entries(x.macchine)) for (const c of CAMPI) { if (k[c] === undefined) delete D.macchine[m][c]; else D.macchine[m][c] = k[c] }
+  if (x.collegamenti) D.collegamenti = x.collegamenti; else delete D.collegamenti
+  for (const [k, l] of Object.entries(x.materiali)) if (l != null) D.materiali[k].livello = l
+  for (const s of D.suggerimenti || []) if (x.suggerimenti[s.id] != null) s.livello = x.suggerimenti[s.id]
+}
+function applica(D) {
+  for (const m of Object.keys(D.macchine)) {
+    const k = D.macchine[m]
+    for (const s of S.entra[m]) if (!(k.entra || []).includes(s)) {
+      k.entra.push(s)
+      k.gruppi?.find((g) => g.some((x) => famiglia(x) === famiglia(s)))?.push(s)
+    }
+    const comprati = S.compra[m]
+    if (JSON.stringify(comprati) !== JSON.stringify([].concat(k.oppure || []))) { if (comprati.length) k.oppure = comprati.length > 1 ? comprati : comprati[0]; else delete k.oppure }
+  }
+  for (const r in REPARTI) S.ordine[r].forEach((m, i) => {
+    const k = D.macchine[m]
+    if (k.livello === POSTI[r][i].livello && k.prezzo === POSTI[r][i].prezzo) return
+    Object.assign(k, POSTI[r][i])
+    for (const x of [].concat(k.usa || [], k.oppure || [])) if (D.materiali[x]) D.materiali[x].livello = Math.min(D.materiali[x].livello, k.livello) // il materiale si vende da quando serve
+    for (const s of D.suggerimenti || []) if (s.cosa === m) s.livello = k.livello
+  })
+  for (const s of D.suggerimenti || []) if (D.materiali[s.cosa]) s.livello = D.materiali[s.cosa].livello
+  if (S.turno.length || S.tolti.length) D.collegamenti = { turno: S.turno, tolti: S.tolti }
+  else delete D.collegamenti
+}
+const PRIMA = 'catena-prima'
+const officina = '/api/giochi/' + (location.pathname.split('/')[2] || '') + '/officina/ritocco'
+async function scrivi(fai, testo) {
+  try {
+    const dati = await leggi('dati.json')
+    const prima = estrai(dati.capannone)
+    fai(dati.capannone)
+    const r = await fetch(officina, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ percorso: ['capannone'], valore: dati.capannone, messaggio: testo }) })
+    if (!r.ok) throw new Error(r.status)
+    return prima
+  } catch {
+    messaggio("Non salvato: Salva funziona solo dall'officina")
+    return null
+  }
+}
+
+// ---------- trascinare: tieni premuto un attimo, poi muovi ----------
+let presa = null
+const sotto = (x, y) => {
+  const el = document.elementFromPoint(x, y)
+  if (!el) return null
+  const riga = el.closest('[data-riga]')
+  return riga ? { riga, m: riga.dataset.riga, cella: el.closest('[data-cella]')?.dataset.cella } : null
+}
+const pulisci = () => document.querySelectorAll('.sopra').forEach((e) => e.classList.remove('sopra'))
+function segna() {
+  pulisci()
+  const t = sotto(presa.x, presa.y)
+  if (!t) return
+  if (presa.tipo === 'riga' && t.cella === 'chi') t.riga.classList.add('sopra')
+  else t.riga.querySelector(`[data-cella="${t.cella === 'da' ? 'da' : 'riceve'}"]`).classList.add('sopra')
+}
+function solleva() {
+  presa.attiva = true
+  navigator.vibrate?.(20)
+  const v = document.createElement('div')
+  v.className = 'volo'
+  v.innerHTML = presa.tipo === 'mag' ? 'Magazzino' : `<img src="img/macchina-${presa.m}.webp" alt="">${nome(presa.m)}`
+  document.body.append(v)
+  presa.volo = v
+  muovi()
+  presa.rulla = setInterval(() => { const d = presa.y < 130 ? -12 : presa.y > innerHeight - 160 ? 12 : 0; if (d) { scrollBy(0, d); segna() } }, 30)
+}
+function muovi() { presa.volo.style.left = presa.x + 'px'; presa.volo.style.top = presa.y - 14 + 'px'; segna() }
+function lascia() {
+  clearTimeout(presa.attesa); clearInterval(presa.rulla); presa.volo?.remove(); pulisci(); presa = null
+}
+addEventListener('pointerdown', (e) => {
+  if (presa || e.target.closest('button')) return
+  const el = e.target.closest('[data-mag], [data-m]')
+  if (!el) return
+  const tipo = el.hasAttribute('data-mag') ? 'mag' : el.hasAttribute('data-riordina') ? 'riga' : 'mac'
+  presa = { tipo, m: el.dataset.m, da: el.dataset.da, a: el.dataset.a, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }
+  if (tipo === 'mag') return solleva() // il tasto Magazzino si prende subito
+  presa.attesa = setTimeout(solleva, 280)
+})
+addEventListener('pointermove', (e) => {
+  if (!presa) return
+  presa.x = e.clientX; presa.y = e.clientY
+  if (presa.attiva) muovi()
+  else if (Math.hypot(e.clientX - presa.x0, e.clientY - presa.y0) > 10) lascia() // sta scorrendo la pagina
+})
+addEventListener('pointerup', () => {
+  if (!presa) return
+  const p = presa
+  const t = p.attiva && sotto(p.x, p.y)
+  lascia()
+  if (!t) return
+  if (p.tipo === 'riga' && t.cella === 'chi') return riordina(p.m, t.m) // al centro cambia l'ordine; in Riceve o Dà collega
+  if (p.tipo === 'mag') return magazzino(t.m)
+  const inDa = t.cella === 'da'
+  const [a, b] = inDa ? [t.m, p.m] : [p.m, t.m]
+  if (p.da && (p.da !== a || p.a !== b)) { // un collegamento portato altrove si sposta
+    const prima = copia(S)
+    const n = passi.length
+    stacca(p.da, p.a)
+    aggiungi(a, b)
+    if (passi.length === n) { S = prima; mostra() } else passi[n] = prima
+    return
+  }
+  if (!p.da) aggiungi(a, b)
+  else messaggio('')
+})
+addEventListener('pointercancel', () => presa && lascia())
+addEventListener('touchmove', (e) => { if (presa?.attiva) e.preventDefault() }, { passive: false })
+document.querySelector('#mag').style.touchAction = 'none'
+addEventListener('contextmenu', (e) => e.preventDefault())
+
+addEventListener('click', (e) => {
+  const mat = e.target.closest('[data-mat]')
+  if (mat) return chiLoFa(mat.dataset.mat, mat.closest('[data-riga]').dataset.riga, mat.closest('.fa.su, [data-cella=riceve]') ? 'riceve' : 'da')
+  const b = e.target.closest('button')
+  if (!b) return
+  if (b.dataset.r) { reparto = b.dataset.r; sessionStorage.setItem('catena-reparto', reparto); mostra(); return scrollTo(0, 0) }
+  if (b.dataset.togli) { const [a, c] = b.dataset.togli.split('>'); return cambia(() => stacca(a, c), `Tolto: ${nome(a)} non dà più a ${nome(c)}`) }
+  if (b.dataset.nomag) { const [m, s] = b.dataset.nomag.split('>'); return cambia(() => { S.compra[m] = S.compra[m].filter((x) => x !== s) }, `${nome(m)}: ${cosa(s)} non si compra più`) }
+  if (b.id === 'annulla') { S = passi.pop(); messaggio('Annullato'); return mostra() }
+  if (b.id === 'salva') {
+    const f = fermi()
+    if (f.length) return messaggio(`Non salvo: ${f.map(nome).join(', ')} resta fermo`)
+    b.disabled = true
+    return scrivi(applica, 'Catena cambiata dalla tabella').then((prima) => {
+      if (!prima) return mostra()
+      localStorage.setItem(PRIMA, JSON.stringify(prima))
+      sessionStorage.setItem('catena-msg', 'Salvato nel gioco')
+      location.reload()
+    })
+  }
+  if (b.id === 'prima') {
+    b.disabled = true
+    scrivi((D) => rimetti(D, precedente), 'Catena: torna come prima').then((ok) => {
+      if (!ok) return mostra()
+      localStorage.removeItem(PRIMA)
+      sessionStorage.setItem('catena-msg', 'Tornata come prima')
+      location.reload()
+    })
+  }
+})
+precedente = JSON.parse(localStorage.getItem(PRIMA) || 'null')
+messaggio(sessionStorage.getItem('catena-msg') || 'Tieni premuto e trascina')
+sessionStorage.removeItem('catena-msg')
+if (!new URLSearchParams(location.search).has('reparto')) reparto = sessionStorage.getItem('catena-reparto') || reparto
+mostra()
+</script>
+</body>
+</html>

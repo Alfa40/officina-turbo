@@ -19,13 +19,20 @@ export function creaCatena(C) {
     // dal materiale: la smontagomme usa un cerchio comprato, gli altri fanno tutto in casa
     return { stadio: k.esce, tipo: ['colato', 'lega'].includes(k.esce) ? 'lega' : 'acciaio', inCasa: k.esce !== 'montata' && nome !== 'verniciatura', stelle: 5, grezzo: nome === 'smontagomme' || undefined }
   }
-  // tra i macchinari che accettano il pezzo, il primo nell'ordine della catena dopo quello di partenza
+  // collegamenti cambiati dalla tabella dell'officina (catena.html): "da>a" in dati.json → collegamenti
+  const unisce = (lista, da, a) => (C.collegamenti?.[lista] || []).includes(da + '>' + a)
+  // collegamento diretto di un materiale (la gomma della rifilatrice allo smontagomme): vale solo se è fra quelli "turno"
+  const diretto = (da, a) => [].concat(M[a].usa || []).includes(M[da].esce) && unisce('turno', da, a)
+  const collegato = (da, a) => (accetta(a, M[da].esce) || diretto(da, a)) && !unisce('tolti', da, a)
+  // il pezzo va al primo macchinario che c'è, in ordine di lavorazione (C.ordine), fra quelli collegati: nessun turno.
+  // I successivi servono solo se il primo non c'è. I collegamenti "turno" della tabella valgono anche se vanno indietro
+  // nell'ordine (la gomma allo smontagomme) o portano un materiale.
   function prossimo(da, stadio, macchine) {
     const qui = da ? posto(da.nome) : -1
-    const buone = macchine.filter((x) => x !== da && accetta(x.nome, stadio) && posto(x.nome) > qui)
-    if (!buone.length) return []
-    const primo = Math.min(...buone.map((x) => posto(x.nome)))
-    return buone.filter((x) => posto(x.nome) === primo)
+    const buone = macchine.filter((x) => x !== da && (accetta(x.nome, stadio) || (da && M[da.nome].esce === stadio && diretto(da.nome, x.nome))) && !(da && unisce('tolti', da.nome, x.nome)))
+    const avanti = buone.filter((x) => posto(x.nome) > qui || (da && unisce('turno', da.nome, x.nome)))
+    const primo = Math.min(...avanti.map((x) => posto(x.nome)))
+    return avanti.filter((x) => posto(x.nome) === primo)
   }
   const RUOTA = ['montata', 'equilibrata', 'collaudata', 'imballata'] // stadi in cui il pezzo è già una ruota
   const eRuota = (p) => RUOTA.includes(p.stadio)
@@ -50,5 +57,5 @@ export function creaCatena(C) {
     const a = C.livelli[l] ?? null
     return { l, da, a, q: a == null ? 1 : (punti - da) / (a - da) }
   }
-  return { posto, accetta, conEntrata, lavora, prossimo, valore, livello, eRuota, modelloPer }
+  return { posto, accetta, collegato, conEntrata,lavora, prossimo, valore, livello, eRuota, modelloPer }
 }

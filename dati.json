@@ -238,9 +238,13 @@
           "cerchio",
           "grezzo",
           "verniciato",
-          "lega"
+          "lega",
+          "colato"
         ],
-        "oppure": "cerchio",
+        "oppure": [
+          "cerchio",
+          "grezzo"
+        ],
         "usa": "gomma",
         "esce": "montata"
       },
@@ -272,7 +276,8 @@
         "scala": 1.15,
         "livello": 6,
         "entra": [
-          "grezzo"
+          "grezzo",
+          "colato"
         ],
         "oppure": "grezzo",
         "esce": "cerchio"
@@ -285,7 +290,8 @@
         "livello": 4,
         "entra": [
           "cerchio",
-          "lega"
+          "lega",
+          "grezzo"
         ],
         "oppure": "cerchio",
         "usa": "vernice",
@@ -299,7 +305,8 @@
         "livello": 18,
         "entra": [
           "equilibrata",
-          "collaudata"
+          "collaudata",
+          "montata"
         ],
         "esce": "imballata",
         "larghezza": 3
@@ -319,9 +326,11 @@
         "prezzo": 12000,
         "tempo": 9,
         "scala": 1.15,
-        "livello": 9,
+        "livello": 8,
         "entra": [
-          "colato"
+          "colato",
+          "cerchio",
+          "grezzo"
         ],
         "esce": "lega"
       },
@@ -352,7 +361,8 @@
         "scala": 1.1,
         "livello": 26,
         "entra": [
-          "discoGrezzo"
+          "discoGrezzo",
+          "discoFuso"
         ],
         "esce": "disco",
         "oppure": "discoGrezzo"
@@ -376,7 +386,8 @@
         "scala": 1.1,
         "livello": 35,
         "entra": [
-          "pastCruda"
+          "pastCruda",
+          "ferodo"
         ],
         "esce": "pastiglia",
         "oppure": "pastCruda"
@@ -392,7 +403,12 @@
           "disco",
           "pastFinita",
           "pastiglia",
-          "pinza"
+          "pinza",
+          "pastCruda",
+          "ferodo",
+          "discoGrezzo",
+          "discoFuso",
+          "corpoPinza"
         ],
         "tutti": true,
         "esce": "freno",
@@ -404,14 +420,19 @@
         "gruppi": [
           [
             "discoVern",
-            "disco"
+            "disco",
+            "discoGrezzo",
+            "discoFuso"
           ],
           [
             "pastFinita",
-            "pastiglia"
+            "pastiglia",
+            "pastCruda",
+            "ferodo"
           ],
           [
-            "pinza"
+            "pinza",
+            "corpoPinza"
           ]
         ]
       },
@@ -434,7 +455,8 @@
         "scala": 1.1,
         "livello": 16,
         "entra": [
-          "equilibrata"
+          "equilibrata",
+          "montata"
         ],
         "esce": "collaudata"
       },
@@ -457,7 +479,9 @@
         "scala": 1.1,
         "livello": 27,
         "entra": [
-          "disco"
+          "disco",
+          "discoGrezzo",
+          "discoFuso"
         ],
         "esce": "discoVern",
         "oppure": "disco"
@@ -479,7 +503,9 @@
         "scala": 1.1,
         "livello": 29,
         "entra": [
-          "pastiglia"
+          "pastiglia",
+          "pastCruda",
+          "ferodo"
         ],
         "esce": "pastFinita",
         "oppure": "pastiglia"
@@ -816,6 +842,45 @@
     },
     "ordina": 4,
     "porta": 4,
+    "linee": [
+      { "da": ["forno", "pressa"], "stadi": ["colato", "grezzo", "cerchio", "lega", "verniciato"] },
+      { "da": ["gommatrice"], "stadi": ["gommaGrezza", "gomma"] },
+      { "da": ["fonderia"], "stadi": ["discoFuso", "discoGrezzo", "disco", "discoVern"] },
+      { "da": ["miscelatore"], "stadi": ["ferodo", "pastCruda", "pastiglia", "pastFinita"] },
+      { "da": ["fresaPinza"], "stadi": ["corpoPinza", "pinza"] }
+    ],
+    "collegamenti": {
+      "turno": [
+        "rifilatrice>smontagomme",
+        "smontagomme>collaudo",
+        "smontagomme>imballo",
+        "equilibratrice>imballo",
+        "saldatrice>smontagomme",
+        "pressa>smontagomme",
+        "pressa>verniciatura",
+        "tornio>smontagomme",
+        "rettifica>montaggio",
+        "cottura>montaggio",
+        "montaggio>imballoFreni",
+        "pastiglie>montaggio",
+        "pastiglie>smussatrice",
+        "miscelatore>montaggio",
+        "miscelatore>smussatrice",
+        "miscelatore>cottura",
+        "tornioDisco>montaggio",
+        "tornioDisco>verniciaDisco",
+        "fonderia>montaggio",
+        "fonderia>rettifica",
+        "fonderia>verniciaDisco",
+        "fresaPinza>montaggio"
+      ],
+      "tolti": [
+        "pressa>tornio",
+        "saldatrice>tornio",
+        "forno>saldatrice",
+        "forno>smontagomme"
+      ]
+    },
     "magazzino": [
       4.05,
       -6.9
@@ -1825,7 +1890,7 @@
         "id": "tornio",
         "tipo": "macchina",
         "cosa": "tornio",
-        "livello": 9
+        "livello": 8
       },
       {
         "id": "gommatrice",
